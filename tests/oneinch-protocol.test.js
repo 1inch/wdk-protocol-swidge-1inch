@@ -1036,13 +1036,50 @@ describe('OneInchProtocol', () => {
     })
 
     test.each([
-      [null, 'pending'],
       [{ status: 1 }, 'completed'],
       [{ status: 0 }, 'failed']
     ])('falls back to getTransactionReceipt: %p is %s', async (receipt, expected) => {
       const legacy = new OneInchProtocol({ getTransactionReceipt: jest.fn(async () => receipt) }, { chainId: CHAIN_ID, apiKey: 'k' })
 
       expect((await legacy.getSwidgeStatus(SWAP_HASH)).status).toBe(expected)
+    })
+
+    test('throws NoSuchElementError instead of pending when a receipt-only account finds no receipt', async () => {
+      const legacy = new OneInchProtocol({ getTransactionReceipt: jest.fn(async () => null) }, { chainId: CHAIN_ID, apiKey: 'k' })
+
+      const error = await legacy.getSwidgeStatus(SWAP_HASH).catch(e => e)
+
+      expect(error).toBeInstanceOf(NoSuchElementError)
+      expect(error.message).toContain('cannot tell a pending transaction from an unknown one')
+      expect(error.message).toContain('getTransaction()')
+    })
+
+    describe('with getTransactionByHash and no getTransaction', () => {
+      test('throws NoSuchElementError for an unknown hash without reading the receipt', async () => {
+        const getTransactionReceipt = jest.fn()
+        const legacy = new OneInchProtocol({ getTransactionByHash: jest.fn(async () => null), getTransactionReceipt }, { chainId: CHAIN_ID, apiKey: 'k' })
+
+        await expect(legacy.getSwidgeStatus(SWAP_HASH)).rejects.toThrow(NoSuchElementError)
+        expect(getTransactionReceipt).not.toHaveBeenCalled()
+      })
+
+      test.each([
+        [null, 'pending'],
+        [{ status: 1 }, 'completed'],
+        [{ status: 0 }, 'failed']
+      ])('reads the receipt of a known transaction: %p is %s', async (receipt, expected) => {
+        const getTransactionByHash = jest.fn(async () => ({ hash: SWAP_HASH }))
+        const legacy = new OneInchProtocol({ getTransactionByHash, getTransactionReceipt: jest.fn(async () => receipt) }, { chainId: CHAIN_ID, apiKey: 'k' })
+
+        expect((await legacy.getSwidgeStatus(SWAP_HASH)).status).toBe(expected)
+        expect(getTransactionByHash).toHaveBeenCalledWith(SWAP_HASH)
+      })
+
+      test('reports a known transaction as pending when the account cannot read receipts', async () => {
+        const legacy = new OneInchProtocol({ getTransactionByHash: jest.fn(async () => ({ hash: SWAP_HASH })) }, { chainId: CHAIN_ID, apiKey: 'k' })
+
+        expect((await legacy.getSwidgeStatus(SWAP_HASH)).status).toBe('pending')
+      })
     })
   })
 

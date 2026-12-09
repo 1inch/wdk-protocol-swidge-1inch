@@ -15,7 +15,7 @@
 'use strict'
 
 import { TimeoutError } from '@tetherto/wdk-wallet'
-import { AccountRequiredError, InvalidTokenError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
+import { AccountRequiredError, InvalidTokenError, NoSuchElementError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
 
 import OneInchApiClient from './api-client.js'
 import { DEFAULT_SLIPPAGE, MAX_INTEGRATOR_FEE, MAX_SLIPPAGE, NATIVE_TOKEN_ADDRESS, NATIVE_TOKEN_ALIASES, SUPPORTED_CHAINS, USDT_ETHEREUM_ADDRESS } from './constants.js'
@@ -347,12 +347,17 @@ export default class OneInchProtocol extends SwidgeProtocol {
   /**
    * Retrieves the status of a swap from the chain, through the bound account.
    *
+   * Uses the account's `getTransaction` when available. Otherwise it uses `getTransactionByHash` (an unknown hash is an error)
+   * followed by the receipt, and as a last resort `getTransactionReceipt` alone, which cannot tell a pending transaction from an
+   * unknown one, so a missing receipt is reported as an error rather than as `pending`.
+   *
    * @param {string} id - The swidge id returned by {@link swidge} (`<chainId>:<txHash>`), or a bare transaction hash.
    * @param {SwidgeStatusOptions} [options] - `fromChain` sets the chain of a bare transaction hash (default: the configured chain).
    * @returns {Promise<SwidgeStatusResult>} The current status: `pending`, `completed` or `failed`.
    * @throws {ValueError} If the id is malformed or targets a chain other than the configured one.
    * @throws {ProviderRequiredError} If the protocol is not bound to an account that can read transactions.
-   * @throws {NoSuchElementError} If the chain has no record of the transaction (propagated from the account).
+   * @throws {NoSuchElementError} If the chain has no record of the transaction (from the account, from `getTransactionByHash`
+   * returning null, or from `getTransactionReceipt` returning null on an account that has nothing else).
    * @throws {ProviderError} If the account's provider fails to fetch the transaction.
    */
   async getSwidgeStatus (id, options = {}) {
@@ -362,7 +367,11 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     const canGetTransaction = typeof account?.getTransaction === 'function'
 
-    if (!canGetTransaction && typeof account?.getTransactionReceipt !== 'function') {
+    const canGetTransactionByHash = typeof account?.getTransactionByHash === 'function'
+
+    const canGetReceipt = typeof account?.getTransactionReceipt === 'function'
+
+    if (!canGetTransaction && !canGetTransactionByHash && !canGetReceipt) {
       throw new ProviderRequiredError('Swap status is read from the chain: bind the protocol to an account connected to a provider.')
     }
 
@@ -375,10 +384,29 @@ export default class OneInchProtocol extends SwidgeProtocol {
       return { status: OneInchProtocol._statusOfFinality(transaction), transactions }
     }
 
+    if (canGetTransactionByHash) {
+      const transaction = await account.getTransactionByHash(hash)
+
+      if (!transaction) {
+        throw new NoSuchElementError(`No transaction found for '${hash}' on chain ${chainId}.`)
+      }
+
+      const receipt = canGetReceipt ? await account.getTransactionReceipt(hash) : null
+
+      if (!receipt) {
+        return { status: 'pending', transactions }
+      }
+
+      return { status: OneInchProtocol._isSuccessfulReceipt(receipt) ? 'completed' : 'failed', transactions }
+    }
+
     const receipt = await account.getTransactionReceipt(hash)
 
     if (!receipt) {
-      return { status: 'pending', transactions }
+      throw new NoSuchElementError(
+        `No receipt found for '${hash}' on chain ${chainId}. This account cannot tell a pending transaction from an unknown one: ` +
+        'use an account with getTransaction() (WDK EVM accounts have it) to see pending swaps.'
+      )
     }
 
     return { status: OneInchProtocol._isSuccessfulReceipt(receipt) ? 'completed' : 'failed', transactions }
