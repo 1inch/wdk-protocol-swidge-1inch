@@ -133,21 +133,29 @@ export default class OneInchApiClient {
       headers.Authorization = `Bearer ${this.#apiKey}`
     }
 
-    const controller = new AbortController()
+    // Bare has no AbortController: the timer then only stops waiting, without cancelling the request.
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined
 
     let timedOut = false
 
-    const timer = setTimeout(() => {
-      timedOut = true
-      controller.abort()
-    }, this._timeoutMs)
+    let timer
+
+    const deadline = new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true
+        controller?.abort()
+        reject(new Error(`Timed out after ${this._timeoutMs} ms.`))
+      }, this._timeoutMs)
+    })
 
     let response, text
 
     try {
-      response = await fetch(url, { method: 'GET', headers, signal: controller.signal })
+      const init = controller ? { method: 'GET', headers, signal: controller.signal } : { method: 'GET', headers }
 
-      text = await response.text()
+      response = await Promise.race([fetch(url, init), deadline])
+
+      text = await Promise.race([response.text(), deadline])
     } catch (error) {
       throw this._transportError(path, error, timedOut)
     } finally {

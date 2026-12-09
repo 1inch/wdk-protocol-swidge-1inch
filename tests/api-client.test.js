@@ -218,6 +218,30 @@ describe('OneInchApiClient', () => {
       expect((await pending).code).toBe('TIMEOUT')
     })
 
+    test('times out even when fetch ignores the abort signal', async () => {
+      globalThis.fetch = jest.fn(() => new Promise(() => {}))
+
+      const error = await new OneInchApiClient({ timeoutMs: 20 }).tokens(1).catch(e => e)
+
+      expect(error).toMatchObject({ status: 0, code: 'TIMEOUT', reason: ProviderErrorReason.REQUEST_TIMEOUT })
+    })
+
+    test('times out without passing a signal on runtimes without AbortController (Bare)', async () => {
+      const { AbortController } = globalThis
+      globalThis.AbortController = undefined
+      const fetch = jest.fn(() => new Promise(() => {}))
+      globalThis.fetch = fetch
+
+      try {
+        const error = await new OneInchApiClient({ timeoutMs: 20 }).tokens(1).catch(e => e)
+
+        expect(error.code).toBe('TIMEOUT')
+        expect(fetch.mock.calls[0][1]).not.toHaveProperty('signal')
+      } finally {
+        globalThis.AbortController = AbortController
+      }
+    })
+
     test('also times out while reading a response body that never ends', async () => {
       globalThis.fetch = jest.fn(async (url, { signal }) => ({ ok: true, status: 200, headers: new Headers(), text: () => untilAborted(signal) }))
 
