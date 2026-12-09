@@ -37,4 +37,15 @@
 
 /** @typedef {import('./src/oneinch-protocol.js').OneInchProtocolConfig} OneInchProtocolConfig */
 
+/** @typedef {import('./src/errors.js').OneInchApiErrorOptions} OneInchApiErrorOptions */
+/** @typedef {import('./src/errors.js').TransactionErrorDetails} TransactionErrorDetails */
+
 export { default, default as OneInchProtocol } from './src/oneinch-protocol.js'
+
+export { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSupportedError, OneInchApiError, OneInchFeeLimitExceededError, TransactionRevertedError } from './src/errors.js'
+
+export { NATIVE_TOKEN_ADDRESS, SUPPORTED_CHAINS } from './src/constants.js'
+
+export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, ValueError, WdkError } from '@tetherto/wdk-wallet/protocols'
+
+export { ProviderErrorReason, TimeoutError } from '@tetherto/wdk-wallet'
