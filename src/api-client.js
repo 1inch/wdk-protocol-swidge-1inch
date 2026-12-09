@@ -133,7 +133,7 @@ export default class OneInchApiClient {
       headers.Authorization = `Bearer ${this.#apiKey}`
     }
 
-    // Bare has no AbortController: the timer then only stops waiting, without cancelling the request.
+    // Bare does not define AbortController itself (@tetherto/wdk-wallet installs it); without one the timer only stops waiting.
     const controller = typeof AbortController === 'function' ? new AbortController() : undefined
 
     let timedOut = false
