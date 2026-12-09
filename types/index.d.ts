@@ -1,4 +1,3 @@
-export { default } from "./src/oneinch-protocol.js";
 export type SwapOptions = import("@tetherto/wdk-wallet/protocols").SwapOptions;
 export type SwapResult = import("@tetherto/wdk-wallet/protocols").SwapResult;
 export type BridgeOptions = import("@tetherto/wdk-wallet/protocols").BridgeOptions;
@@ -19,4 +18,5 @@ export type SwidgeStatusResult = import("@tetherto/wdk-wallet/protocols").Swidge
 export type SwidgeSupportedChain = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedChain;
 export type SwidgeSupportedToken = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedToken;
 export type SwidgeSupportedTokensOptions = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedTokensOptions;
-export type OneinchProtocolConfig = import("./src/oneinch-protocol.js").OneinchProtocolConfig;
+export type OneInchProtocolConfig = import("./src/oneinch-protocol.js").OneInchProtocolConfig;
+export { default, default as OneInchProtocol } from "./src/oneinch-protocol.js";

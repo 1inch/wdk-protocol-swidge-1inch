@@ -11,4 +11,4 @@ Include the affected versions, the steps to reproduce, and the impact you expect
 
 ## Supported versions
 
-Security fixes are released for the latest published version of `@oneinch/wdk-protocol-swidge-oneinch`.
+Security fixes are released for the latest published version of `@1inch/wdk-protocol-swidge-1inch`.

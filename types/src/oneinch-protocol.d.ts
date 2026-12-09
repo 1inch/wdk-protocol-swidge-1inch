@@ -1,74 +1,43 @@
-export default class OneinchProtocol extends SwidgeProtocol {
+/** @typedef {import('@tetherto/wdk-wallet').IWalletAccount} IWalletAccount */
+/** @typedef {import('@tetherto/wdk-wallet').IWalletAccountReadOnly} IWalletAccountReadOnly */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeOptions} SwidgeOptions */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeQuote} SwidgeQuote */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeResult} SwidgeResult */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeProtocolConfig} SwidgeProtocolConfig */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeStatusOptions} SwidgeStatusOptions */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeStatusResult} SwidgeStatusResult */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedChain} SwidgeSupportedChain */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedToken} SwidgeSupportedToken */
+/** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedTokensOptions} SwidgeSupportedTokensOptions */
+/**
+ * @typedef {Object} OneInchProtocolConfig
+ * @property {number} [defaultSlippage] - The default slippage tolerance as a decimal (e.g., 0.01 for 1%).
+ */
+export default class OneInchProtocol extends SwidgeProtocol {
     /**
-     * Creates a new oneinch swidge protocol without binding it to a wallet account.
+     * Creates a new 1inch swidge protocol without binding it to a wallet account.
      *
      * @overload
      * @param {undefined} [account] - The wallet account to use to interact with the protocol.
-     * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+     * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
      */
-    constructor(account?: undefined, config?: OneinchProtocolConfig);
+    constructor(account?: undefined, config?: OneInchProtocolConfig);
     /**
-     * Creates a new read-only oneinch swidge protocol.
+     * Creates a new read-only 1inch swidge protocol.
      *
      * @overload
      * @param {IWalletAccountReadOnly} account - The wallet account to use to interact with the protocol.
-     * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+     * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
      */
-    constructor(account: IWalletAccountReadOnly, config?: OneinchProtocolConfig);
+    constructor(account: IWalletAccountReadOnly, config?: OneInchProtocolConfig);
     /**
-     * Creates a new oneinch swidge protocol.
+     * Creates a new 1inch swidge protocol.
      *
      * @overload
      * @param {IWalletAccount} account - The wallet account to use to interact with the protocol.
-     * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+     * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
      */
-    constructor(account: IWalletAccount, config?: OneinchProtocolConfig);
-    /**
-     * The oneinch protocol configuration.
-     *
-     * @protected
-     * @type {OneinchProtocolConfig}
-     */
-    protected _config: OneinchProtocolConfig;
-    /**
-     * Quotes the estimated costs and output of a swidge operation.
-     * Returns a non-binding quote; the actual execution is performed
-     * by {@link swidge}.
-     *
-     * @param {SwidgeOptions} options - The swidge options.
-     * @returns {Promise<SwidgeQuote>} The quoted swidge details.
-     */
-    quoteSwidge(options: SwidgeOptions): Promise<SwidgeQuote>;
-    /**
-     * Executes a swidge operation.
-     *
-     * @param {SwidgeOptions} options - The swidge options.
-     * @param {SwidgeProtocolConfig} [config] - Optional provider-specific execution configuration.
-     * @returns {Promise<SwidgeResult>} The swidge execution result.
-     */
-    swidge(options: SwidgeOptions, config?: SwidgeProtocolConfig): Promise<SwidgeResult>;
-    /**
-     * Retrieves the current status of an in-flight swidge.
-     *
-     * @param {string} id - The swidge execution identifier returned by swidge.
-     * @param {SwidgeStatusOptions} [options] - Optional hints to assist provider lookups.
-     * @returns {Promise<SwidgeStatusResult>} The current swidge status.
-     * @throws {Error} If the id is invalid, or no swidge exists with the given identifier.
-     */
-    getSwidgeStatus(id: string, options?: SwidgeStatusOptions): Promise<SwidgeStatusResult>;
-    /**
-     * Retrieves the chains supported by the provider for swidge operations.
-     *
-     * @returns {Promise<SwidgeSupportedChain[]>} The supported chains.
-     */
-    getSupportedChains(): Promise<SwidgeSupportedChain[]>;
-    /**
-     * Retrieves the tokens supported by the provider for swidge operations.
-     *
-     * @param {SwidgeSupportedTokensOptions} [options] - Optional filters for chain- or route-scoped token discovery.
-     * @returns {Promise<SwidgeSupportedToken[]>} The supported tokens.
-     */
-    getSupportedTokens(options?: SwidgeSupportedTokensOptions): Promise<SwidgeSupportedToken[]>;
+    constructor(account: IWalletAccount, config?: OneInchProtocolConfig);
 }
 export type IWalletAccount = import("@tetherto/wdk-wallet").IWalletAccount;
 export type IWalletAccountReadOnly = import("@tetherto/wdk-wallet").IWalletAccountReadOnly;
@@ -81,7 +50,7 @@ export type SwidgeStatusResult = import("@tetherto/wdk-wallet/protocols").Swidge
 export type SwidgeSupportedChain = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedChain;
 export type SwidgeSupportedToken = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedToken;
 export type SwidgeSupportedTokensOptions = import("@tetherto/wdk-wallet/protocols").SwidgeSupportedTokensOptions;
-export type OneinchProtocolConfig = {
+export type OneInchProtocolConfig = {
     /**
      * - The default slippage tolerance as a decimal (e.g., 0.01 for 1%).
      */

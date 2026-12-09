@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `@oneinch/wdk-protocol-swidge-oneinch` are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to `@1inch/wdk-protocol-swidge-1inch` are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 Record every release. For each breaking change, add the steps callers need to migrate.
 

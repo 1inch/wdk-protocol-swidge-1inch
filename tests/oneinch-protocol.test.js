@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals'
 
-import OneinchProtocol from '../index.js'
+import OneInchProtocol from '../index.js'
 
-describe('OneinchProtocol', () => {
+describe('OneInchProtocol', () => {
   let account,
       protocol
 
@@ -11,7 +11,7 @@ describe('OneinchProtocol', () => {
       sendTransaction: jest.fn()
     }
 
-    protocol = new OneinchProtocol(account)
+    protocol = new OneInchProtocol(account)
   })
 
   describe('quoteSwidge', () => {

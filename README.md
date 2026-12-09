@@ -1,20 +1,20 @@
-# @oneinch/wdk-protocol-swidge-oneinch
+# @1inch/wdk-protocol-swidge-1inch
 
-WDK module to perform cross-chain swaps via the oneinch protocol.
+WDK module to perform cross-chain swaps via the 1inch protocol.
 
 ## Installation
 
 ```bash
-npm install @oneinch/wdk-protocol-swidge-oneinch
+npm install @1inch/wdk-protocol-swidge-1inch
 ```
 
 ## Usage
 
 ```javascript
-import OneinchProtocol from '@oneinch/wdk-protocol-swidge-oneinch'
+import OneInchProtocol from '@1inch/wdk-protocol-swidge-1inch'
 
 // Create swidge protocol (account is optional for quotes)
-const swidgeProtocol = new OneinchProtocol()
+const swidgeProtocol = new OneInchProtocol()
 
 // Discover supported chains and tokens
 const chains = await swidgeProtocol.getSupportedChains()
@@ -58,12 +58,12 @@ console.log('Bridge result:', bridgeResult)
 
 ## API Reference
 
-### OneinchProtocol
+### OneInchProtocol
 
 #### Constructor
 
 ```javascript
-new OneinchProtocol(account?, config?)
+new OneInchProtocol(account?, config?)
 ```
 
 - `account` - Wallet account (optional, used for default recipient/refund addresses)

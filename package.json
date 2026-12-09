@@ -1,9 +1,17 @@
 {
-  "name": "@oneinch/wdk-protocol-swidge-oneinch",
+  "name": "@1inch/wdk-protocol-swidge-1inch",
   "version": "1.0.0-beta.1",
-  "description": "WDK module to perform cross-chain swaps via the oneinch protocol.",
-  "keywords": ["wdk", "protocol", "swidge", "oneinch"],
-  "author": "Cursor Agent <cursoragent@cursor.com>",
+  "description": "WDK swidge protocol module for same-chain EVM token swaps via the 1inch Classic Swap API v6.1.",
+  "keywords": ["wdk", "protocol", "swidge", "swap", "1inch", "evm", "defi"],
+  "homepage": "https://github.com/1inch/wdk-protocol-swidge-1inch#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1inch/wdk-protocol-swidge-1inch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/1inch/wdk-protocol-swidge-1inch/issues"
+  },
+  "author": "1inch",
   "license": "Apache-2.0",
   "main": "index.js",
   "type": "module",

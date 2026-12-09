@@ -1,4 +1,4 @@
-// Copyright 2026 Cursor Agent <cursoragent@cursor.com>
+// Copyright 2026 1inch
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -30,42 +30,42 @@ import { SwidgeProtocol } from '@tetherto/wdk-wallet/protocols'
 /** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedTokensOptions} SwidgeSupportedTokensOptions */
 
 /**
- * @typedef {Object} OneinchProtocolConfig
+ * @typedef {Object} OneInchProtocolConfig
  * @property {number} [defaultSlippage] - The default slippage tolerance as a decimal (e.g., 0.01 for 1%).
  */
 
-export default class OneinchProtocol extends SwidgeProtocol {
+export default class OneInchProtocol extends SwidgeProtocol {
   /**
-   * Creates a new oneinch swidge protocol without binding it to a wallet account.
+   * Creates a new 1inch swidge protocol without binding it to a wallet account.
    *
    * @overload
    * @param {undefined} [account] - The wallet account to use to interact with the protocol.
-   * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+   * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
    */
 
   /**
-   * Creates a new read-only oneinch swidge protocol.
+   * Creates a new read-only 1inch swidge protocol.
    *
    * @overload
    * @param {IWalletAccountReadOnly} account - The wallet account to use to interact with the protocol.
-   * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+   * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
    */
 
   /**
-   * Creates a new oneinch swidge protocol.
+   * Creates a new 1inch swidge protocol.
    *
    * @overload
    * @param {IWalletAccount} account - The wallet account to use to interact with the protocol.
-   * @param {OneinchProtocolConfig} [config] - The oneinch protocol configuration.
+   * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
    */
   constructor (account, config = {}) {
     super(account, config)
 
     /**
-     * The oneinch protocol configuration.
+     * The 1inch protocol configuration.
      *
      * @protected
-     * @type {OneinchProtocolConfig}
+     * @type {OneInchProtocolConfig}
      */
     this._config = config
   }
