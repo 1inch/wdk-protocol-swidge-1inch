@@ -269,13 +269,33 @@ describe('OneInchProtocol', () => {
       await expect(protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: 1000000, toChain: 42161 })).resolves.toBeDefined()
     })
 
-    test('throws OneInchApiError when the gas price response has neither medium.maxFeePerGas nor standard', async () => {
-      stubFetch(routes({ '/gas-price/v1.6/42161': { baseFee: '1' } }))
+    test.each([
+      ['has neither medium.maxFeePerGas nor standard', () => ({ baseFee: '1' })],
+      ['has an unreadable gas price', () => ({ medium: { maxFeePerGas: '-1' } })],
+      ['answers with HTTP 500', () => jsonResponse({ error: 'Internal Server Error' }, { status: 500 })],
+      ['cannot be reached', () => { throw new TypeError('fetch failed') }]
+    ])('quotes without the network fee line when the gas price endpoint %s', async (_, handler) => {
+      stubFetch(routes({ '/gas-price/v1.6/42161': handler }))
 
-      const error = await protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT }).catch(e => e)
+      const quote = await protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })
 
-      expect(error).toBeInstanceOf(OneInchApiError)
-      expect(error.code).toBe('INVALID_RESPONSE')
+      expect(quote.fees.map(fee => fee.type)).toEqual(['protocol'])
+      expect(quote.toTokenAmount).toBe(999000n)
+    })
+
+    test('propagates an unexpected non-API error raised while reading the gas price', async () => {
+      const failure = new TypeError('bug')
+      protocol._getGasPrice = jest.fn(async () => { throw failure })
+
+      await expect(protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })).rejects.toBe(failure)
+    })
+
+    test('omits the protocol fee line when the quote reports no 1inch fee', async () => {
+      stubFetch(routes({ '/quote': { dstAmount: '999000', gas: 200000 } }))
+
+      const quote = await protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })
+
+      expect(quote.fees.map(fee => fee.type)).toEqual(['network'])
     })
 
     test('throws OneInchApiError when the quote has no dstAmount', async () => {
@@ -796,6 +816,33 @@ describe('OneInchProtocol', () => {
 
       expect(error).toMatchObject({ feeType: 'network', actualBps: null, limitBps: 100 })
       expect(error.cause).toBeInstanceOf(OneInchApiError)
+      assertNothingSent(globalThis.fetch)
+    })
+
+    test('rejects fail-closed with a per-call protocol cap when the quote reports no 1inch fee', async () => {
+      stubFetch(routes({ '/quote': { dstAmount: '999000', feeToken: USDT0, gas: 200000 } }))
+
+      const error = await protocol.swidge(options, { maxProtocolFeeBps: 100 }).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchFeeLimitExceededError)
+      expect(error).toMatchObject({ feeType: 'protocol', actualBps: null, limitBps: 100 })
+      assertNothingSent(globalThis.fetch)
+    })
+
+    test('swaps without a protocol cap when the quote reports no 1inch fee', async () => {
+      stubFetch(routes({ '/quote': { dstAmount: '999000', gas: 200000 } }))
+
+      const result = await protocol.swidge(options)
+
+      expect(result.fees.map(fee => fee.type)).toEqual(['network', 'network'])
+    })
+
+    test('rejects fail-closed with a network cap when the gas price endpoint fails', async () => {
+      stubFetch(routes({ '/gas-price/v1.6/42161': jsonResponse({ error: 'Bad Gateway' }, { status: 502 }) }))
+
+      const error = await protocol.swidge(options, { maxNetworkFeeBps: 100 }).catch(e => e)
+
+      expect(error).toMatchObject({ name: 'OneInchFeeLimitExceededError', feeType: 'network', actualBps: null, limitBps: 100 })
       assertNothingSent(globalThis.fetch)
     })
 

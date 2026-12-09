@@ -166,6 +166,14 @@ export default class OneInchProtocol extends SwidgeProtocol {
      */
     protected _getGasPrice(): Promise<bigint>;
     /**
+     * Fetches the gas price like {@link _getGasPrice}, but returns undefined when the request fails or the response is
+     * unreadable, so a quote can still be returned without its network fee estimate.
+     *
+     * @protected
+     * @returns {Promise<bigint | undefined>} The gas price, or undefined if it is unavailable.
+     */
+    protected _getGasPriceOrUndefined(): Promise<bigint | undefined>;
+    /**
      * Resolves the effective fee caps of a swidge call.
      *
      * @protected
@@ -441,13 +449,13 @@ export type QuoteDetails = {
      */
     dstAmount: bigint;
     /**
-     * - The estimated network fee in native-token base units, if the API returned a gas estimate.
+     * - The estimated network fee in native-token base units, if the API returned a gas estimate and a readable gas price.
      */
     networkFee: bigint | undefined;
     /**
-     * - The 1inch fee (in base units of `feeToken`).
+     * - The 1inch fee (in base units of `feeToken`), if the quote reported one.
      */
-    protocolFee: bigint;
+    protocolFee: bigint | undefined;
     /**
      * - The token the 1inch fee is taken in.
      */

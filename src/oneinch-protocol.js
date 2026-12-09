@@ -61,8 +61,8 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
 /**
  * @typedef {Object} QuoteDetails
  * @property {bigint} dstAmount - The expected output amount, net of all fees.
- * @property {bigint | undefined} networkFee - The estimated network fee in native-token base units, if the API returned a gas estimate.
- * @property {bigint} protocolFee - The 1inch fee (in base units of `feeToken`).
+ * @property {bigint | undefined} networkFee - The estimated network fee in native-token base units, if the API returned a gas estimate and a readable gas price.
+ * @property {bigint | undefined} protocolFee - The 1inch fee (in base units of `feeToken`), if the quote reported one.
  * @property {string} feeToken - The token the 1inch fee is taken in.
  * @property {SwidgeFee[]} fees - The itemised fees.
  */
@@ -220,7 +220,9 @@ export default class OneInchProtocol extends SwidgeProtocol {
   /**
    * Quotes an exact-input swap on the configured chain. Needs no account.
    *
-   * Calls `GET /swap/v6.1/{chainId}/quote` and, when the quote has a gas estimate, `GET /gas-price/v1.6/{chainId}`.
+   * Calls `GET /swap/v6.1/{chainId}/quote` and, when the quote has a gas estimate, `GET /gas-price/v1.6/{chainId}`. If the gas
+   * price request fails, the quote is returned without the network fee line. If the quote reports no 1inch fee, the protocol fee
+   * line is omitted.
    *
    * @param {SwidgeOptions} options - The swidge options.
    * @returns {Promise<SwidgeQuote>} The quoted swidge details.
@@ -259,7 +261,8 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @throws {ExactOutputNotSupportedError} If `toTokenAmount` is set.
    * @throws {CrossChainNotSupportedError} If `toChain` differs from the configured chain.
    * @throws {AccountRequiredError} If the protocol is not bound to a full account, or the account cannot approve and wait for an ERC-20 approval.
-   * @throws {OneInchFeeLimitExceededError} If a fee exceeds its cap, or a capped fee cannot be evaluated.
+   * @throws {OneInchFeeLimitExceededError} If a fee exceeds its cap, or a capped fee cannot be evaluated (the quote reports no
+   * 1inch fee, or the network fee estimate is unavailable).
    * @throws {OneInchApiError} If a 1inch API request fails, or the swap response is unreadable (`INVALID_RESPONSE`), targets a
    * contract other than the 1inch router (`UNEXPECTED_SWAP_TARGET`) or carries a value other than the one requested
    * (`UNEXPECTED_SWAP_VALUE`).
@@ -488,13 +491,15 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     const dstAmount = OneInchProtocol._readAmount(response.dstAmount, 'dstAmount')
 
-    const protocolFee = response.feeAmount == null ? 0n : OneInchProtocol._readAmount(response.feeAmount, 'feeAmount')
+    const protocolFee = response.feeAmount == null ? undefined : OneInchProtocol._readAmount(response.feeAmount, 'feeAmount')
 
     const feeToken = typeof response.feeToken === 'string' ? response.feeToken : request.fromToken
 
-    const networkFee = response.gas == null
+    const gasPrice = response.gas == null ? undefined : await this._getGasPriceOrUndefined()
+
+    const networkFee = gasPrice === undefined
       ? undefined
-      : OneInchProtocol._readAmount(response.gas, 'gas') * await this._getGasPrice()
+      : OneInchProtocol._readAmount(response.gas, 'gas') * gasPrice
 
     /** @type {SwidgeFee[]} */
     const fees = []
@@ -510,7 +515,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
       })
     }
 
-    if (protocolFee > 0n) {
+    if (protocolFee !== undefined && protocolFee > 0n) {
       fees.push({ type: 'protocol', amount: protocolFee, token: feeToken, chain: this._chainId, included: true, description: '1inch fee' })
     }
 
@@ -548,6 +553,23 @@ export default class OneInchProtocol extends SwidgeProtocol {
   }
 
   /**
+   * Fetches the gas price like {@link _getGasPrice}, but returns undefined when the request fails or the response is
+   * unreadable, so a quote can still be returned without its network fee estimate.
+   *
+   * @protected
+   * @returns {Promise<bigint | undefined>} The gas price, or undefined if it is unavailable.
+   */
+  async _getGasPriceOrUndefined () {
+    try {
+      return await this._getGasPrice()
+    } catch (error) {
+      if (error instanceof OneInchApiError) return undefined
+
+      throw error
+    }
+  }
+
+  /**
    * Resolves the effective fee caps of a swidge call.
    *
    * @protected
@@ -578,7 +600,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
    */
   async _checkFeeLimits (caps, request, quote) {
     if (caps.maxProtocolFeeBps !== undefined) {
-      if (quote.feeToken.toLowerCase() !== request.fromToken.toLowerCase()) {
+      if (quote.protocolFee === undefined || quote.feeToken.toLowerCase() !== request.fromToken.toLowerCase()) {
         throw new OneInchFeeLimitExceededError('protocol', null, caps.maxProtocolFeeBps)
       }
 
