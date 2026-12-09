@@ -75,6 +75,7 @@ describe('WDK Core integration', () => {
 
   test('swidge through Core drives the real EVM account methods (approve, wait, send)', async () => {
     const address = await account.getAddress()
+    const getTokenBalance = jest.spyOn(account, 'getTokenBalance').mockResolvedValue(1_000_000n)
     const getAllowance = jest.spyOn(account, 'getAllowance').mockResolvedValue(0n)
     const approve = jest.spyOn(account, 'approve').mockResolvedValue({ hash: APPROVE_HASH, fee: 1n })
     const waitForTransaction = jest.spyOn(account, 'waitForTransaction').mockResolvedValue({ hash: APPROVE_HASH, finality: 'confirmed', success: true })
@@ -82,6 +83,7 @@ describe('WDK Core integration', () => {
 
     const result = await account.getSwidgeProtocol('1inch').swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: 1_000_000n })
 
+    expect(getTokenBalance).toHaveBeenCalledWith(USDT0)
     expect(getAllowance).toHaveBeenCalledWith(USDT0, ROUTER)
     expect(approve).toHaveBeenCalledWith({ token: USDT0, spender: ROUTER, amount: 1_000_000n })
     expect(waitForTransaction).toHaveBeenCalledWith(APPROVE_HASH)

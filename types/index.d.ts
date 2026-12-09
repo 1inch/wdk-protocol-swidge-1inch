@@ -24,5 +24,5 @@ export type TransactionErrorDetails = import("./src/errors.js").TransactionError
 export { default, default as OneInchProtocol } from "./src/oneinch-protocol.js";
 export { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSupportedError, OneInchApiError, OneInchFeeLimitExceededError, TransactionRevertedError } from "./src/errors.js";
 export { NATIVE_TOKEN_ADDRESS, SUPPORTED_CHAINS } from "./src/constants.js";
-export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, ValueError, WdkError } from "@tetherto/wdk-wallet/protocols";
+export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, ValueError, WdkError } from "@tetherto/wdk-wallet/protocols";
 export { ProviderErrorReason, TimeoutError } from "@tetherto/wdk-wallet";

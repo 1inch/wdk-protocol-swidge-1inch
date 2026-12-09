@@ -15,7 +15,7 @@
 'use strict'
 
 import { TimeoutError } from '@tetherto/wdk-wallet'
-import { AccountRequiredError, InvalidTokenError, ProviderRequiredError, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
+import { AccountRequiredError, InvalidTokenError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
 
 import OneInchApiClient from './api-client.js'
 import { DEFAULT_SLIPPAGE, MAX_INTEGRATOR_FEE, MAX_SLIPPAGE, NATIVE_TOKEN_ADDRESS, NATIVE_TOKEN_ALIASES, SUPPORTED_CHAINS, USDT_ETHEREUM_ADDRESS } from './constants.js'
@@ -261,6 +261,8 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @throws {ExactOutputNotSupportedError} If `toTokenAmount` is set.
    * @throws {CrossChainNotSupportedError} If `toChain` differs from the configured chain.
    * @throws {AccountRequiredError} If the protocol is not bound to a full account, or the account cannot approve and wait for an ERC-20 approval.
+   * @throws {SwidgeError} If the quoted output is below `minAmountOut` (reason `COULD_NOT_MET_THRESHOLD`), or the account's
+   * balance of the sell token is below the sell amount (reason `INSUFFICIENT_TOKEN_BALANCE`).
    * @throws {OneInchFeeLimitExceededError} If a fee exceeds its cap, or a capped fee cannot be evaluated (the quote reports no
    * 1inch fee, or the network fee estimate is unavailable).
    * @throws {OneInchApiError} If a 1inch API request fails, or the swap response is unreadable (`INVALID_RESPONSE`), targets a
@@ -282,7 +284,15 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     const quote = await this._quote(request)
 
+    if (request.minAmountOut !== undefined && request.minAmountOut > quote.dstAmount) {
+      throw new SwidgeError(`The quoted output of ${quote.dstAmount} is below minAmountOut (${request.minAmountOut}); nothing was sent.`, {
+        reason: SwidgeErrorReason.COULD_NOT_MET_THRESHOLD
+      })
+    }
+
     const conversion = await this._checkFeeLimits(caps, request, quote)
+
+    await this._assertSufficientBalance(request)
 
     /** @type {SwidgeTransaction[]} */
     const transactions = []
@@ -655,6 +665,37 @@ export default class OneInchProtocol extends SwidgeProtocol {
       return { amount: sell, conversion: { native: nativeAmount, sell } }
     } catch (error) {
       throw new OneInchFeeLimitExceededError('network', null, limitBps, { cause: error })
+    }
+  }
+
+  /**
+   * Checks that the account holds the sell amount, with `getTokenBalance` for an ERC-20 sale or `getBalance` for a native sale.
+   * Skipped when the account has no such method.
+   *
+   * @protected
+   * @param {SwidgeRequest} request - The normalized request.
+   * @returns {Promise<void>}
+   * @throws {SwidgeError} If the balance is below the sell amount (reason `INSUFFICIENT_TOKEN_BALANCE`).
+   */
+  async _assertSufficientBalance (request) {
+    const account = this._account
+
+    const native = this._isNativeToken(request.fromToken)
+
+    let balance
+
+    if (native && typeof account.getBalance === 'function') {
+      balance = BigInt(await account.getBalance())
+    } else if (!native && typeof account.getTokenBalance === 'function') {
+      balance = BigInt(await account.getTokenBalance(request.fromToken))
+    } else {
+      return
+    }
+
+    if (balance < request.amount) {
+      throw new SwidgeError(`The account holds ${balance} of ${request.fromToken}, less than the sell amount of ${request.amount}; nothing was sent.`, {
+        reason: SwidgeErrorReason.INSUFFICIENT_TOKEN_BALANCE
+      })
     }
   }
 

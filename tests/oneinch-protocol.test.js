@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
 import { MaximumFeeExceededError, NoSuchElementError, ProviderError, TimeoutError } from '@tetherto/wdk-wallet'
-import { AccountRequiredError, InvalidTokenError, ProviderRequiredError, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
+import { AccountRequiredError, InvalidTokenError, ProviderRequiredError, SwapError, SwidgeError, SwidgeErrorReason, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
 
 import OneInchProtocol, {
   ApprovalTimeoutError,
@@ -680,6 +680,73 @@ describe('OneInchProtocol', () => {
       expect(error).toBeInstanceOf(OneInchApiError)
       expect(error.code).toBe('INVALID_RESPONSE')
       expect(account.sendTransaction).not.toHaveBeenCalled()
+    })
+
+    describe('minimum output threshold', () => {
+      test('rejects a minAmountOut above the quoted output with SwidgeError before any approval or /swap', async () => {
+        const error = await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT, minAmountOut: 999001n }).catch(e => e)
+
+        expect(error).toBeInstanceOf(SwidgeError)
+        expect(error.reason).toBe(SwidgeErrorReason.COULD_NOT_MET_THRESHOLD)
+        expect(callsTo(fetch, '/approve/spender')).toHaveLength(0)
+        expect(callsTo(fetch, '/swap')).toHaveLength(0)
+        expect(account.approve).not.toHaveBeenCalled()
+        expect(account.sendTransaction).not.toHaveBeenCalled()
+      })
+
+      test('accepts a minAmountOut equal to the quoted output', async () => {
+        await expect(protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT, minAmountOut: 999000n })).resolves.toMatchObject({ hash: SWAP_HASH })
+      })
+
+      test('quoteSwidge stays informational and returns the unmet minAmountOut as toTokenAmountMin', async () => {
+        const quote = await protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT, minAmountOut: 2_000_000n })
+
+        expect(quote).toMatchObject({ toTokenAmount: 999000n, toTokenAmountMin: 2_000_000n })
+      })
+
+      test('inherited swap() wraps the threshold SwidgeError in a SwapError', async () => {
+        const error = await protocol.swap({ tokenIn: USDT0, tokenOut: USDC, tokenInAmount: AMOUNT, minAmountOut: 2_000_000n }).catch(e => e)
+
+        expect(error).toBeInstanceOf(SwapError)
+        expect(error.cause).toBeInstanceOf(SwidgeError)
+      })
+    })
+
+    describe('balance pre-check', () => {
+      test('rejects an ERC-20 sale above the token balance with SwidgeError before any approval', async () => {
+        account.getTokenBalance = jest.fn(async () => AMOUNT - 1n)
+
+        const error = await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT }).catch(e => e)
+
+        expect(error).toBeInstanceOf(SwidgeError)
+        expect(error.reason).toBe(SwidgeErrorReason.INSUFFICIENT_TOKEN_BALANCE)
+        expect(account.getTokenBalance).toHaveBeenCalledWith(USDT0)
+        expect(callsTo(fetch, '/approve/spender')).toHaveLength(0)
+        expect(account.approve).not.toHaveBeenCalled()
+        expect(account.sendTransaction).not.toHaveBeenCalled()
+      })
+
+      test('rejects a native sale above the native balance with SwidgeError and does not read token balances', async () => {
+        account.getBalance = jest.fn(async () => AMOUNT - 1n)
+        account.getTokenBalance = jest.fn(async () => AMOUNT)
+
+        const error = await protocol.swidge({ fromToken: 'native', toToken: USDC, fromTokenAmount: AMOUNT }).catch(e => e)
+
+        expect(error).toMatchObject({ name: 'SwidgeError', reason: SwidgeErrorReason.INSUFFICIENT_TOKEN_BALANCE })
+        expect(account.getTokenBalance).not.toHaveBeenCalled()
+        expect(account.sendTransaction).not.toHaveBeenCalled()
+      })
+
+      test.each([
+        ['an ERC-20 sale', { fromToken: USDT0 }, {}],
+        ['a native sale', { fromToken: 'native' }, { value: '1000000' }]
+      ])('proceeds with %s when the balance covers the amount exactly', async (_, options, tx) => {
+        account.getTokenBalance = jest.fn(async () => AMOUNT)
+        account.getBalance = jest.fn(async () => AMOUNT)
+        stubFetch(routes({ '/swap': { ...SWAP, tx: { ...SWAP.tx, ...tx } } }))
+
+        await expect(protocol.swidge({ toToken: USDC, fromTokenAmount: AMOUNT, ...options })).resolves.toMatchObject({ hash: SWAP_HASH })
+      })
     })
 
     describe('swap response checks (before anything is sent)', () => {

@@ -210,6 +210,16 @@ export default class OneInchProtocol extends SwidgeProtocol {
         conversion: NativeConversion | undefined;
     }>;
     /**
+     * Checks that the account holds the sell amount, with `getTokenBalance` for an ERC-20 sale or `getBalance` for a native sale.
+     * Skipped when the account has no such method.
+     *
+     * @protected
+     * @param {SwidgeRequest} request - The normalized request.
+     * @returns {Promise<void>}
+     * @throws {SwidgeError} If the balance is below the sell amount (reason `INSUFFICIENT_TOKEN_BALANCE`).
+     */
+    protected _assertSufficientBalance(request: SwidgeRequest): Promise<void>;
+    /**
      * Makes sure the 1inch router may spend the sell amount, approving the exact amount when the allowance is short.
      * Each approval is pushed to `transactions` as soon as it is sent and waited for before returning.
      *

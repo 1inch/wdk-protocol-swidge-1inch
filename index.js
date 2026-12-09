@@ -46,6 +46,6 @@ export { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
 
 export { NATIVE_TOKEN_ADDRESS, SUPPORTED_CHAINS } from './src/constants.js'
 
-export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, ValueError, WdkError } from '@tetherto/wdk-wallet/protocols'
+export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, ValueError, WdkError } from '@tetherto/wdk-wallet/protocols'
 
 export { ProviderErrorReason, TimeoutError } from '@tetherto/wdk-wallet'
