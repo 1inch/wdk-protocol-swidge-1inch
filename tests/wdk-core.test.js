@@ -58,6 +58,10 @@ describe('WDK Core integration', () => {
     expect(await account.getAddress()).toBe('0x9858EfFD232B4033E47d90003D41EC34EcaEda94')
   })
 
+  test('Core files the module under swidge protocols, not swap protocols', () => {
+    expect(() => account.getSwapProtocol('1inch')).toThrow('No swap protocol registered for label: 1inch.')
+  })
+
   test('quoteSwap through Core uses the 1inch quote and gas price endpoints and no RPC', async () => {
     const protocol = account.getSwidgeProtocol('1inch')
 
