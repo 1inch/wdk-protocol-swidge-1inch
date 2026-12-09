@@ -246,9 +246,10 @@ export default class OneInchProtocol extends SwidgeProtocol {
   /**
    * Executes an exact-input swap on the configured chain.
    *
-   * Order of operations: validate, quote and check fee caps, approve the exact sell amount if the allowance is short (and wait
-   * for confirmation), build the swap with `GET /swap/v6.1/{chainId}/swap`, re-check the network fee cap, send the swap.
-   * Nothing is sent when a validation or a fee cap fails.
+   * Order of operations: validate, quote and check fee caps, resolve the 1inch router, approve the exact sell amount if the
+   * allowance is short (and wait for confirmation), build the swap with `GET /swap/v6.1/{chainId}/swap`, validate the whole
+   * swap response (router, value, amounts) and re-check the network fee cap, then send the swap with 1inch's gas limit and gas
+   * price, so the signed maximum cost equals the checked network fee. Nothing is sent when a validation or a fee cap fails.
    *
    * @param {SwidgeOptions} options - The swidge options.
    * @param {SwidgeProtocolConfig} [config] - Per-call fee caps; each overrides the cap set at construction.
@@ -259,7 +260,9 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @throws {CrossChainNotSupportedError} If `toChain` differs from the configured chain.
    * @throws {AccountRequiredError} If the protocol is not bound to a full account, or the account cannot approve and wait for an ERC-20 approval.
    * @throws {OneInchFeeLimitExceededError} If a fee exceeds its cap, or a capped fee cannot be evaluated.
-   * @throws {OneInchApiError} If a 1inch API request fails.
+   * @throws {OneInchApiError} If a 1inch API request fails, or the swap response is unreadable (`INVALID_RESPONSE`), targets a
+   * contract other than the 1inch router (`UNEXPECTED_SWAP_TARGET`) or carries a value other than the one requested
+   * (`UNEXPECTED_SWAP_VALUE`).
    * @throws {TransactionRevertedError} If an approval transaction reverts or is dropped.
    * @throws {ApprovalTimeoutError} If an approval transaction is not confirmed in time.
    */
@@ -282,13 +285,15 @@ export default class OneInchProtocol extends SwidgeProtocol {
     const transactions = []
 
     try {
+      const spender = await this._getSpender()
+
       const approvals = this._isNativeToken(request.fromToken)
         ? []
-        : await this._ensureAllowance(request, from, transactions)
+        : await this._ensureAllowance(request, from, spender, transactions)
 
       const swap = await this._buildSwap(request, from, approvals.length > 0)
 
-      const tx = OneInchProtocol._readSwapTransaction(swap)
+      const { tx, toTokenAmount } = this._validateSwap(request, swap, spender)
 
       const swapNetworkFee = tx.gas * tx.gasPrice
 
@@ -298,11 +303,15 @@ export default class OneInchProtocol extends SwidgeProtocol {
         OneInchProtocol._assertWithinCap('network', amount, request.amount, caps.maxNetworkFeeBps)
       }
 
-      const { hash, fee } = await this._account.sendTransaction({ to: tx.to, value: tx.value, data: tx.data })
+      const { hash, fee } = await this._account.sendTransaction({
+        to: tx.to,
+        value: tx.value,
+        data: tx.data,
+        gasLimit: tx.gas,
+        gasPrice: tx.gasPrice
+      })
 
       transactions.push({ hash, chain: this._chainId, type: 'source' })
-
-      const toTokenAmount = OneInchProtocol._readAmount(swap.dstAmount, 'dstAmount')
 
       return {
         id: `${this._chainId}:${hash}`,
@@ -634,6 +643,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @protected
    * @param {SwidgeRequest} request - The normalized request.
    * @param {string} from - The account address.
+   * @param {string} spender - The 1inch router address.
    * @param {SwidgeTransaction[]} transactions - The transactions sent so far; approvals are appended.
    * @returns {Promise<{ hash: string, fee: bigint | undefined }[]>} The approvals sent (empty if the allowance sufficed).
    * @throws {AccountRequiredError} If an approval is needed but the account cannot approve or wait for a transaction.
@@ -641,9 +651,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @throws {TransactionRevertedError} If an approval reverts or is dropped.
    * @throws {ApprovalTimeoutError} If an approval is not confirmed in time.
    */
-  async _ensureAllowance (request, from, transactions) {
-    const spender = await this._getSpender()
-
+  async _ensureAllowance (request, from, spender, transactions) {
     const allowance = await this._getAllowance(request.fromToken, from, spender)
 
     if (allowance >= request.amount) {
@@ -786,6 +794,43 @@ export default class OneInchProtocol extends SwidgeProtocol {
         await OneInchProtocol._sleep(this._allowanceRetryDelayMs)
       }
     }
+  }
+
+  /**
+   * Reads and checks the whole `/swap` response before anything is sent: the transaction fields and output amount must be
+   * readable, the transaction must call the 1inch router, and its value must be zero for an ERC-20 sale or exactly the sell
+   * amount for a native sale.
+   *
+   * @protected
+   * @param {SwidgeRequest} request - The normalized request.
+   * @param {any} swap - The `/swap` response.
+   * @param {string} spender - The 1inch router address.
+   * @returns {{ tx: { to: string, data: string, value: bigint, gas: bigint, gasPrice: bigint }, toTokenAmount: bigint }} The checked transaction and output amount.
+   * @throws {OneInchApiError} If the response is unreadable (`INVALID_RESPONSE`), targets another contract
+   * (`UNEXPECTED_SWAP_TARGET`) or carries an unexpected value (`UNEXPECTED_SWAP_VALUE`).
+   */
+  _validateSwap (request, swap, spender) {
+    const tx = OneInchProtocol._readSwapTransaction(swap)
+
+    const toTokenAmount = OneInchProtocol._readAmount(swap.dstAmount, 'dstAmount')
+
+    if (tx.to.toLowerCase() !== spender.toLowerCase()) {
+      throw new OneInchApiError(`The 1inch swap transaction targets ${tx.to}, not the 1inch router ${spender}; nothing was sent.`, {
+        status: 200,
+        code: 'UNEXPECTED_SWAP_TARGET'
+      })
+    }
+
+    const expectedValue = this._isNativeToken(request.fromToken) ? request.amount : 0n
+
+    if (tx.value !== expectedValue) {
+      throw new OneInchApiError(`The 1inch swap transaction carries a value of ${tx.value} wei instead of ${expectedValue}; nothing was sent.`, {
+        status: 200,
+        code: 'UNEXPECTED_SWAP_VALUE'
+      })
+    }
+
+    return { tx, toTokenAmount }
   }
 
   /**

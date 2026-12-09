@@ -208,6 +208,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @protected
      * @param {SwidgeRequest} request - The normalized request.
      * @param {string} from - The account address.
+     * @param {string} spender - The 1inch router address.
      * @param {SwidgeTransaction[]} transactions - The transactions sent so far; approvals are appended.
      * @returns {Promise<{ hash: string, fee: bigint | undefined }[]>} The approvals sent (empty if the allowance sufficed).
      * @throws {AccountRequiredError} If an approval is needed but the account cannot approve or wait for a transaction.
@@ -215,7 +216,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @throws {TransactionRevertedError} If an approval reverts or is dropped.
      * @throws {ApprovalTimeoutError} If an approval is not confirmed in time.
      */
-    protected _ensureAllowance(request: SwidgeRequest, from: string, transactions: SwidgeTransaction[]): Promise<{
+    protected _ensureAllowance(request: SwidgeRequest, from: string, spender: string, transactions: SwidgeTransaction[]): Promise<{
         hash: string;
         fee: bigint | undefined;
     }[]>;
@@ -259,6 +260,29 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @throws {OneInchApiError} If the request fails.
      */
     protected _buildSwap(request: SwidgeRequest, from: string, approved: boolean): Promise<any>;
+    /**
+     * Reads and checks the whole `/swap` response before anything is sent: the transaction fields and output amount must be
+     * readable, the transaction must call the 1inch router, and its value must be zero for an ERC-20 sale or exactly the sell
+     * amount for a native sale.
+     *
+     * @protected
+     * @param {SwidgeRequest} request - The normalized request.
+     * @param {any} swap - The `/swap` response.
+     * @param {string} spender - The 1inch router address.
+     * @returns {{ tx: { to: string, data: string, value: bigint, gas: bigint, gasPrice: bigint }, toTokenAmount: bigint }} The checked transaction and output amount.
+     * @throws {OneInchApiError} If the response is unreadable (`INVALID_RESPONSE`), targets another contract
+     * (`UNEXPECTED_SWAP_TARGET`) or carries an unexpected value (`UNEXPECTED_SWAP_VALUE`).
+     */
+    protected _validateSwap(request: SwidgeRequest, swap: any, spender: string): {
+        tx: {
+            to: string;
+            data: string;
+            value: bigint;
+            gas: bigint;
+            gasPrice: bigint;
+        };
+        toTokenAmount: bigint;
+    };
     /**
      * Returns the fees of an executed swap: the quoted 1inch and integrator fees, the swap's network fee and one network fee
      * per approval.

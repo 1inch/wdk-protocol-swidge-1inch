@@ -361,7 +361,7 @@ describe('OneInchProtocol', () => {
       expect(account.getAllowance).toHaveBeenCalledWith(USDT0, ROUTER)
       expect(account.approve).toHaveBeenCalledWith({ token: USDT0, spender: ROUTER, amount: AMOUNT })
       expect(account.waitForTransaction).toHaveBeenCalledWith(APPROVE_HASH)
-      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0xdeadbeef' })
+      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0xdeadbeef', gasLimit: 250000n, gasPrice: 40000000n })
 
       expect(result).toEqual({
         id: `${CHAIN_ID}:${SWAP_HASH}`,
@@ -438,15 +438,19 @@ describe('OneInchProtocol', () => {
       expect(result.fees.filter(fee => fee.type === 'network')).toHaveLength(1)
     })
 
-    test('sells the native token without allowance requests and passes the transaction value', async () => {
-      stubFetch(routes({ '/swap': { ...SWAP, tx: { ...SWAP.tx, value: '1000000' } } }))
+    test('sells the native token without allowance requests, resolving the router before building the swap', async () => {
+      const events = []
+      stubFetch(routes({
+        '/approve/spender': () => { events.push('spender'); return { address: ROUTER } },
+        '/swap': () => { events.push('swap-request'); return { ...SWAP, tx: { ...SWAP.tx, value: '1000000' } } }
+      }))
 
       await protocol.swidge({ fromToken: 'native', toToken: USDC, fromTokenAmount: AMOUNT })
 
-      expect(callsTo(globalThis.fetch, '/approve/spender')).toHaveLength(0)
+      expect(events).toEqual(['spender', 'swap-request'])
       expect(account.getAllowance).not.toHaveBeenCalled()
       expect(account.approve).not.toHaveBeenCalled()
-      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 1000000n, data: '0xdeadbeef' })
+      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 1000000n, data: '0xdeadbeef', gasLimit: 250000n, gasPrice: 40000000n })
     })
 
     test('treats a missing transaction value as zero and falls back to the swap estimate when the account reports no fee', async () => {
@@ -456,7 +460,7 @@ describe('OneInchProtocol', () => {
 
       const result = await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })
 
-      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0xdeadbeef' })
+      expect(account.sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0xdeadbeef', gasLimit: 250000n, gasPrice: 40000000n })
       expect(result.fees[0].amount).toBe(250000n * 40000000n)
     })
 
@@ -656,6 +660,52 @@ describe('OneInchProtocol', () => {
       expect(error).toBeInstanceOf(OneInchApiError)
       expect(error.code).toBe('INVALID_RESPONSE')
       expect(account.sendTransaction).not.toHaveBeenCalled()
+    })
+
+    describe('swap response checks (before anything is sent)', () => {
+      const OTHER_ROUTER = '0x3333333333333333333333333333333333333333'
+
+      test.each([
+        ['an ERC-20 sale whose tx.to is another contract', { fromToken: USDT0 }, { to: OTHER_ROUTER }, 'UNEXPECTED_SWAP_TARGET'],
+        ['a native sale whose tx.to is another contract', { fromToken: 'native' }, { to: OTHER_ROUTER, value: '1000000' }, 'UNEXPECTED_SWAP_TARGET'],
+        ['an ERC-20 sale with a non-zero value', { fromToken: USDT0 }, { value: '1' }, 'UNEXPECTED_SWAP_VALUE'],
+        ['a native sale with a value below the amount', { fromToken: 'native' }, { value: '999999' }, 'UNEXPECTED_SWAP_VALUE'],
+        ['a native sale without a value', { fromToken: 'native' }, { value: undefined }, 'UNEXPECTED_SWAP_VALUE']
+      ])('rejects %s with OneInchApiError and sends nothing', async (_, options, tx, code) => {
+        account.getAllowance.mockResolvedValue(AMOUNT)
+        stubFetch(routes({ '/swap': { ...SWAP, tx: { ...SWAP.tx, ...tx } } }))
+
+        const error = await protocol.swidge({ toToken: USDC, fromTokenAmount: AMOUNT, ...options }).catch(e => e)
+
+        expect(error).toBeInstanceOf(OneInchApiError)
+        expect(error).toMatchObject({ code, status: 200 })
+        expect(error.transactions).toBeUndefined()
+        expect(account.sendTransaction).not.toHaveBeenCalled()
+      })
+
+      test('compares the router address case-insensitively', async () => {
+        stubFetch(routes({ '/swap': { ...SWAP, tx: { ...SWAP.tx, to: ROUTER.toLowerCase() } } }))
+
+        await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })
+
+        expect(account.sendTransaction).toHaveBeenCalledWith(expect.objectContaining({ to: ROUTER.toLowerCase() }))
+      })
+
+      test('rejects a swap without dstAmount after an approval, reporting the approval and sending nothing', async () => {
+        stubFetch(routes({ '/swap': { tx: SWAP.tx } }))
+
+        const error = await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT }).catch(e => e)
+
+        expect(error).toMatchObject({ name: 'OneInchApiError', code: 'INVALID_RESPONSE' })
+        expect(error.transactions).toEqual([{ hash: APPROVE_HASH, chain: CHAIN_ID, type: 'approval' }])
+        expect(account.sendTransaction).not.toHaveBeenCalled()
+      })
+
+      test('sends the swap with 1inch gas limit and gas price even when no fee cap is set', async () => {
+        await protocol.swidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT })
+
+        expect(account.sendTransaction).toHaveBeenCalledWith(expect.objectContaining({ gasLimit: 250000n, gasPrice: 40000000n }))
+      })
     })
 
     test('throws OneInchApiError when the spender response has no address', async () => {

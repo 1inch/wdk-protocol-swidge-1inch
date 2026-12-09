@@ -85,7 +85,7 @@ describe('WDK Core integration', () => {
     expect(getAllowance).toHaveBeenCalledWith(USDT0, ROUTER)
     expect(approve).toHaveBeenCalledWith({ token: USDT0, spender: ROUTER, amount: 1_000_000n })
     expect(waitForTransaction).toHaveBeenCalledWith(APPROVE_HASH)
-    expect(sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0x12aa3caf' })
+    expect(sendTransaction).toHaveBeenCalledWith({ to: ROUTER, value: 0n, data: '0x12aa3caf', gasLimit: 250000n, gasPrice: 40000000n })
     expect(callsTo(fetch, '/swap')[0].url.searchParams.get('from')).toBe(address)
     expect(result.id).toBe(`${CHAIN_ID}:${SWAP_HASH}`)
     expect(result.transactions.map(tx => tx.type)).toEqual(['approval', 'source'])
