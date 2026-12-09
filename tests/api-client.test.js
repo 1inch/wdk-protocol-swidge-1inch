@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, jest, test } from '@jest/globals'
+
+import { ProviderError, ProviderErrorReason } from '@tetherto/wdk-wallet'
+
+import OneInchApiClient from '../src/api-client.js'
+import { OneInchApiError } from '../src/errors.js'
+
+import { jsonResponse, stubFetch } from './helpers/fetch-stub.js'
+
+const originalFetch = globalThis.fetch
+
+afterEach(() => {
+  globalThis.fetch = originalFetch
+})
+
+describe('OneInchApiClient', () => {
+  describe('requests', () => {
+    test('quote calls /swap/v6.1/{chainId}/quote with the bearer key, skipping undefined and null params', async () => {
+      const fetch = stubFetch({ '/quote': { dstAmount: '1' } })
+      const client = new OneInchApiClient({ apiKey: 'test-key' })
+
+      const body = await client.quote(42161, { src: '0xa', dst: '0xb', amount: 10n, includeGas: true, fee: undefined, other: null })
+
+      expect(body).toEqual({ dstAmount: '1' })
+      const [url, init] = fetch.mock.calls[0]
+      expect(url).toBe('https://api.1inch.com/swap/v6.1/42161/quote?src=0xa&dst=0xb&amount=10&includeGas=true')
+      expect(init.method).toBe('GET')
+      expect(init.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer test-key' })
+    })
+
+    test('swap calls /swap/v6.1/{chainId}/swap', async () => {
+      const fetch = stubFetch({ '/swap': { tx: {} } })
+      await new OneInchApiClient({ apiKey: 'k' }).swap(1, { from: '0xf' })
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/1/swap?from=0xf')
+    })
+
+    test('spender calls /approve/spender', async () => {
+      const fetch = stubFetch({ '/approve/spender': { address: '0x1' } })
+      await new OneInchApiClient({ apiKey: 'k' }).spender(56)
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/56/approve/spender')
+    })
+
+    test('allowance calls /approve/allowance', async () => {
+      const fetch = stubFetch({ '/approve/allowance': { allowance: '0' } })
+      await new OneInchApiClient({ apiKey: 'k' }).allowance(56, { tokenAddress: '0xt', walletAddress: '0xw' })
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/56/approve/allowance?tokenAddress=0xt&walletAddress=0xw')
+    })
+
+    test('tokens calls /tokens', async () => {
+      const fetch = stubFetch({ '/tokens': { tokens: {} } })
+      await new OneInchApiClient({ apiKey: 'k' }).tokens(8453)
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/8453/tokens')
+    })
+
+    test('gasPrice calls /gas-price/v1.6/{chainId}', async () => {
+      const fetch = stubFetch({ '/gas-price/v1.6/42161': { baseFee: '1' } })
+      await new OneInchApiClient({ apiKey: 'k' }).gasPrice(42161)
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/gas-price/v1.6/42161')
+    })
+
+    test('uses a custom base url without a trailing slash and sends no Authorization header without a key', async () => {
+      const fetch = stubFetch({ '/tokens': { tokens: {} } })
+      await new OneInchApiClient({ baseUrl: 'https://proxy.example.com/1inch///' }).tokens(1)
+      const [url, init] = fetch.mock.calls[0]
+      expect(url).toBe('https://proxy.example.com/1inch/swap/v6.1/1/tokens')
+      expect(init.headers).toEqual({ Accept: 'application/json' })
+    })
+
+    test('url-encodes query values', async () => {
+      const fetch = stubFetch({ '/quote': { dstAmount: '1' } })
+      await new OneInchApiClient({ apiKey: 'k' }).quote(1, { 'a b': 'c&d' })
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/1/quote?a%20b=c%26d')
+    })
+  })
+
+  describe('errors', () => {
+    test('maps a 1inch error body to OneInchApiError with code, description, meta and request id', async () => {
+      stubFetch({
+        '/quote': jsonResponse(
+          { statusCode: 400, error: 'Bad Request', code: 'INSUFFICIENT_LIQUIDITY', description: 'insufficient liquidity', meta: [{ type: 'toTokenAmount', value: '0' }] },
+          { status: 400, headers: { 'x-request-id': 'req-1' } }
+        )
+      })
+
+      const error = await new OneInchApiClient({ apiKey: 'k' }).quote(1, {}).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error).toBeInstanceOf(ProviderError)
+      expect(error.name).toBe('OneInchApiError')
+      expect(error.status).toBe(400)
+      expect(error.code).toBe('INSUFFICIENT_LIQUIDITY')
+      expect(error.description).toBe('insufficient liquidity')
+      expect(error.meta).toEqual([{ type: 'toTokenAmount', value: '0' }])
+      expect(error.requestId).toBe('req-1')
+      expect(error.reason).toBeUndefined()
+      expect(error.message).toContain('INSUFFICIENT_LIQUIDITY')
+    })
+
+    test.each([
+      [401, ProviderErrorReason.UNAUTHORIZED],
+      [402, ProviderErrorReason.UNAUTHORIZED],
+      [403, ProviderErrorReason.FORBIDDEN],
+      [408, ProviderErrorReason.REQUEST_TIMEOUT],
+      [504, ProviderErrorReason.REQUEST_TIMEOUT],
+      [500, ProviderErrorReason.INTERNAL_SERVER_ERROR],
+      [503, ProviderErrorReason.INTERNAL_SERVER_ERROR],
+      [429, undefined]
+    ])('maps HTTP %i to reason %s', async (status, reason) => {
+      stubFetch({ '/tokens': jsonResponse({ message: 'nope' }, { status }) })
+
+      const error = await new OneInchApiClient({ apiKey: 'k' }).tokens(1).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error.status).toBe(status)
+      expect(error.reason).toBe(reason)
+      expect(error.code).toBe(`HTTP_${status}`)
+      expect(error.description).toBe('nope')
+    })
+
+    test('uses the body error field as code and description when no code is given', async () => {
+      stubFetch({ '/tokens': jsonResponse({ error: 'Payment Required' }, { status: 402 }) })
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error.code).toBe('Payment Required')
+      expect(error.description).toBe('Payment Required')
+    })
+
+    test('handles a non-JSON error body', async () => {
+      stubFetch({ '/tokens': new Response('<html>bad gateway</html>', { status: 502 }) })
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error.code).toBe('HTTP_502')
+      expect(error.description).toBeUndefined()
+      expect(error.reason).toBe(ProviderErrorReason.INTERNAL_SERVER_ERROR)
+    })
+
+    test('wraps a fetch rejection as a NETWORK_ERROR with the cause', async () => {
+      const cause = new TypeError('fetch failed')
+      globalThis.fetch = jest.fn(async () => { throw cause })
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error.status).toBe(0)
+      expect(error.code).toBe('NETWORK_ERROR')
+      expect(error.reason).toBe(ProviderErrorReason.NETWORK_ERROR)
+      expect(error.cause).toBe(cause)
+    })
+
+    test('rejects a 2xx response that is not JSON with INVALID_RESPONSE', async () => {
+      stubFetch({ '/tokens': new Response('not json', { status: 200 }) })
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error.code).toBe('INVALID_RESPONSE')
+      expect(error.status).toBe(200)
+    })
+
+    test('rejects an empty 2xx response with INVALID_RESPONSE', async () => {
+      stubFetch({ '/tokens': new Response('', { status: 200 }) })
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error.code).toBe('INVALID_RESPONSE')
+    })
+  })
+})
