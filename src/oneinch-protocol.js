@@ -40,7 +40,7 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
  * @typedef {Object} OneInchProtocolConfig
  * @property {number | bigint | string} chainId - The EVM chain id of the bound account; must be one of the supported chains.
  * @property {string} [apiKey] - The 1inch Business Portal API key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to a proxy that adds the key.
- * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`.
+ * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
  * @property {number} [fee] - The integrator fee as a decimal of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
  * @property {string} [referrer] - The address that receives the integrator fee.
  * @property {number} [defaultSlippage] - The slippage tolerance as a decimal used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
@@ -84,6 +84,10 @@ const ADDRESS_REGEX = /^0x[0-9a-fA-F]{40}$/
 const TX_HASH_REGEX = /^0x[0-9a-fA-F]{64}$/
 
 const BASE_URL_REGEX = /^https?:\/\/[^\s/?#]+[^\s?#]*$/i
+
+const HTTPS_URL_REGEX = /^https:\/\//i
+
+const LOOPBACK_HTTP_URL_REGEX = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
 
 const MICROS = 1_000_000n
 
@@ -1116,6 +1120,14 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     if (config.baseUrl !== undefined && (typeof config.baseUrl !== 'string' || !BASE_URL_REGEX.test(config.baseUrl))) {
       throw new ValueError(`config.baseUrl '${config.baseUrl}' must be an http(s) URL without query string or fragment.`)
+    }
+
+    if (config.apiKey !== undefined && config.baseUrl !== undefined &&
+      !HTTPS_URL_REGEX.test(config.baseUrl) && !LOOPBACK_HTTP_URL_REGEX.test(config.baseUrl)) {
+      throw new ValueError(
+        `config.baseUrl '${config.baseUrl}' must use https when config.apiKey is set, so the key is not sent in clear text ` +
+        '(plain http is allowed only for localhost, 127.0.0.1 and [::1]).'
+      )
     }
 
     if (config.apiKey === undefined && config.baseUrl === undefined) {

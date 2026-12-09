@@ -29,7 +29,6 @@ export const NATIVE_TOKEN_ADDRESS = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE'
  * @type {ReadonlySet<string>}
  */
 export const NATIVE_TOKEN_ALIASES = new Set([
-  '',
   'native',
   'eth',
   '0x0000000000000000000000000000000000000000',

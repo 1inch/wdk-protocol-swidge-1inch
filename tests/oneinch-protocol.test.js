@@ -135,6 +135,21 @@ describe('OneInchProtocol', () => {
       expect(init.headers.Authorization).toBeUndefined()
     })
 
+    test.each([
+      'https://proxy.example.com',
+      'HTTPS://proxy.example.com/1inch/',
+      'http://localhost',
+      'http://localhost:8080/1inch/',
+      'http://127.0.0.1:3000',
+      'http://[::1]:8080/'
+    ])('accepts baseUrl %p together with an apiKey', (baseUrl) => {
+      expect(() => new OneInchProtocol(undefined, { chainId: CHAIN_ID, apiKey: 'k', baseUrl })).not.toThrow()
+    })
+
+    test('accepts a plain http proxy baseUrl without an apiKey', () => {
+      expect(() => new OneInchProtocol(undefined, { chainId: CHAIN_ID, baseUrl: 'http://proxy.internal:8080' })).not.toThrow()
+    })
+
     test.each([[42161n], ['42161']])('accepts chainId %p as bigint or numeric string', (chainId) => {
       expect(() => new OneInchProtocol(undefined, { chainId, apiKey: 'k' })).not.toThrow()
     })
@@ -150,6 +165,9 @@ describe('OneInchProtocol', () => {
       ['non-string apiKey', { chainId: CHAIN_ID, apiKey: 42 }, 'config.apiKey must be'],
       ['non-http baseUrl', { chainId: CHAIN_ID, baseUrl: 'ftp://proxy.example.com' }, 'config.baseUrl'],
       ['baseUrl with query', { chainId: CHAIN_ID, baseUrl: 'https://proxy.example.com/?key=1' }, 'config.baseUrl'],
+      ['plain http baseUrl with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://proxy.example.com' }, 'must use https'],
+      ['http look-alike of localhost with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://localhost.evil.com' }, 'must use https'],
+      ['http look-alike of 127.0.0.1 with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://127.0.0.1.evil.com:8080' }, 'must use https'],
       ['fee above 3%', { chainId: CHAIN_ID, apiKey: 'k', fee: 0.031, referrer: REFERRER }, 'config.fee'],
       ['zero fee', { chainId: CHAIN_ID, apiKey: 'k', fee: 0, referrer: REFERRER }, 'config.fee'],
       ['fee as percent string', { chainId: CHAIN_ID, apiKey: 'k', fee: '1', referrer: REFERRER }, 'config.fee'],
@@ -255,7 +273,7 @@ describe('OneInchProtocol', () => {
       expect(quote.toTokenAmountMin).toBe(990000n)
     })
 
-    test.each(['', 'native', 'ETH', 'eth', '0x0000000000000000000000000000000000000000', NATIVE_TOKEN_ADDRESS.toLowerCase()])(
+    test.each(['native', 'ETH', 'eth', '0x0000000000000000000000000000000000000000', NATIVE_TOKEN_ADDRESS.toLowerCase()])(
       'maps the native-token alias %p to the 1inch sentinel',
       async (alias) => {
         await protocol.quoteSwidge({ fromToken: alias, toToken: USDC, fromTokenAmount: AMOUNT })
@@ -263,6 +281,12 @@ describe('OneInchProtocol', () => {
         expect(query(callsTo(fetch, '/quote')[0]).src).toBe(NATIVE_TOKEN_ADDRESS)
       }
     )
+
+    test('rejects an empty token with InvalidTokenError instead of treating it as the native token', async () => {
+      await expect(protocol.quoteSwidge({ fromToken: '', toToken: USDC, fromTokenAmount: AMOUNT })).rejects.toThrow(InvalidTokenError)
+      await expect(protocol.quoteSwidge({ fromToken: USDT0, toToken: '', fromTokenAmount: AMOUNT })).rejects.toThrow(InvalidTokenError)
+      expect(fetch).not.toHaveBeenCalled()
+    })
 
     test('accepts toChain equal to the configured chain and amounts as digit strings or numbers', async () => {
       await expect(protocol.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: '1000000', toChain: '42161' })).resolves.toBeDefined()

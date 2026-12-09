@@ -403,7 +403,7 @@ export type OneInchProtocolConfig = {
      */
     apiKey?: string;
     /**
-     * - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`.
+     * - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
      */
     baseUrl?: string;
     /**
