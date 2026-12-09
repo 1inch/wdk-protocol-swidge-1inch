@@ -16,7 +16,7 @@
 
 import { ProviderErrorReason } from '@tetherto/wdk-wallet'
 
-import { DEFAULT_BASE_URL } from './constants.js'
+import { DEFAULT_BASE_URL, DEFAULT_TIMEOUT_MS } from './constants.js'
 import { OneInchApiError } from './errors.js'
 
 /** @typedef {Record<string, string | number | bigint | boolean | null | undefined>} QueryParams */
@@ -25,23 +25,28 @@ import { OneInchApiError } from './errors.js'
  * @typedef {Object} OneInchApiClientOptions
  * @property {string} [apiKey] - The 1inch Business Portal API key, sent as `Authorization: Bearer <apiKey>`.
  * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com').
+ * @property {number} [timeoutMs] - The time limit of each request, in milliseconds (default: 30000).
  */
 
 /**
  * Thin `fetch` wrapper over the 1inch Classic Swap API v6.1 and the Gas Price API v1.6.
  */
 export default class OneInchApiClient {
+  #apiKey
+
   /**
    * Creates a new 1inch API client.
    *
    * @param {OneInchApiClientOptions} [options] - The client options.
    */
-  constructor ({ apiKey, baseUrl = DEFAULT_BASE_URL } = {}) {
-    /** @private */
-    this._apiKey = apiKey
+  constructor ({ apiKey, baseUrl = DEFAULT_BASE_URL, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+    this.#apiKey = apiKey
 
     /** @private */
     this._baseUrl = baseUrl.replace(/\/+$/, '')
+
+    /** @private */
+    this._timeoutMs = timeoutMs
   }
 
   /**
@@ -50,7 +55,7 @@ export default class OneInchApiClient {
    * @param {number} chainId - The chain id.
    * @param {QueryParams} params - The query parameters (`src`, `dst`, `amount`, `fee`, `includeGas`, ...).
    * @returns {Promise<any>} The parsed response body.
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async quote (chainId, params) {
     return await this._get(`/swap/v6.1/${chainId}/quote`, params)
@@ -62,7 +67,7 @@ export default class OneInchApiClient {
    * @param {number} chainId - The chain id.
    * @param {QueryParams} params - The query parameters (quote parameters plus `from`, `origin`, `slippage` or `minReturn`, ...).
    * @returns {Promise<any>} The parsed response body.
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async swap (chainId, params) {
     return await this._get(`/swap/v6.1/${chainId}/swap`, params)
@@ -73,7 +78,7 @@ export default class OneInchApiClient {
    *
    * @param {number} chainId - The chain id.
    * @returns {Promise<any>} The parsed response body (`{ address }`).
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async spender (chainId) {
     return await this._get(`/swap/v6.1/${chainId}/approve/spender`)
@@ -85,7 +90,7 @@ export default class OneInchApiClient {
    * @param {number} chainId - The chain id.
    * @param {QueryParams} params - The query parameters (`tokenAddress`, `walletAddress`).
    * @returns {Promise<any>} The parsed response body (`{ allowance }`).
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async allowance (chainId, params) {
     return await this._get(`/swap/v6.1/${chainId}/approve/allowance`, params)
@@ -96,7 +101,7 @@ export default class OneInchApiClient {
    *
    * @param {number} chainId - The chain id.
    * @returns {Promise<any>} The parsed response body (`{ tokens: { [address]: TokenInfo } }`).
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async tokens (chainId) {
     return await this._get(`/swap/v6.1/${chainId}/tokens`)
@@ -107,7 +112,7 @@ export default class OneInchApiClient {
    *
    * @param {number} chainId - The chain id.
    * @returns {Promise<any>} The parsed response body (EIP-1559 tiers or legacy `standard`/`fast`/`instant`).
-   * @throws {OneInchApiError} If the request fails.
+   * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
    */
   async gasPrice (chainId) {
     return await this._get(`/gas-price/v1.6/${chainId}`)
@@ -124,26 +129,32 @@ export default class OneInchApiClient {
 
     const headers = { Accept: 'application/json' }
 
-    if (this._apiKey) {
-      headers.Authorization = `Bearer ${this._apiKey}`
+    if (this.#apiKey) {
+      headers.Authorization = `Bearer ${this.#apiKey}`
     }
 
-    let response
+    const controller = new AbortController()
+
+    let timedOut = false
+
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, this._timeoutMs)
+
+    let response, text
 
     try {
-      response = await fetch(url, { method: 'GET', headers })
+      response = await fetch(url, { method: 'GET', headers, signal: controller.signal })
+
+      text = await response.text()
     } catch (error) {
-      throw new OneInchApiError(`The 1inch API request to '${path}' failed: ${error?.message ?? error}`, {
-        status: 0,
-        code: 'NETWORK_ERROR',
-        reason: ProviderErrorReason.NETWORK_ERROR,
-        cause: error
-      })
+      throw this._transportError(path, error, timedOut)
+    } finally {
+      clearTimeout(timer)
     }
 
     const requestId = response.headers?.get?.('x-request-id') ?? undefined
-
-    const text = await response.text()
 
     let body
 
@@ -177,6 +188,25 @@ export default class OneInchApiClient {
     }
 
     return body
+  }
+
+  /** @private */
+  _transportError (path, error, timedOut) {
+    if (timedOut) {
+      return new OneInchApiError(`The 1inch API request to '${path}' timed out after ${this._timeoutMs} ms.`, {
+        status: 0,
+        code: 'TIMEOUT',
+        reason: ProviderErrorReason.REQUEST_TIMEOUT,
+        cause: error
+      })
+    }
+
+    return new OneInchApiError(`The 1inch API request to '${path}' failed: ${error?.message ?? error}`, {
+      status: 0,
+      code: 'NETWORK_ERROR',
+      reason: ProviderErrorReason.NETWORK_ERROR,
+      cause: error
+    })
   }
 
   /** @private */

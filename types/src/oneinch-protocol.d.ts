@@ -11,6 +11,8 @@ export default class OneInchProtocol extends SwidgeProtocol {
     /** @private */
     private static _assertCredentials;
     /** @private */
+    private static _parseTimeout;
+    /** @private */
     private static _parseIntegratorFee;
     /** @private */
     private static _parseSlippage;
@@ -48,6 +50,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @overload
      * @param {undefined} [account] - The wallet account to use to interact with the protocol.
      * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+     * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
      */
     constructor(account?: undefined, config?: OneInchProtocolConfig);
     /**
@@ -56,6 +59,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @overload
      * @param {IWalletAccountReadOnly} account - The wallet account to use to interact with the protocol.
      * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+     * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
      */
     constructor(account: IWalletAccountReadOnly, config?: OneInchProtocolConfig);
     /**
@@ -64,6 +68,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @overload
      * @param {IWalletAccount} account - The wallet account to use to interact with the protocol.
      * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+     * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
      */
     constructor(account: IWalletAccount, config?: OneInchProtocolConfig);
     /**
@@ -426,6 +431,11 @@ export type OneInchProtocolConfig = {
      * - The maximum 1inch fee in basis points of the input amount (enforced fail-closed).
      */
     maxProtocolFeeBps?: number | bigint;
+    /**
+     * - The time limit of each 1inch API request, in milliseconds (default: 30000); a request that
+     * exceeds it fails with an {@link OneInchApiError} of code `TIMEOUT`.
+     */
+    timeoutMs?: number;
 };
 export type SwidgeRequest = {
     /**

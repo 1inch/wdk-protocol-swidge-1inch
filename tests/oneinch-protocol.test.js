@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
 import { MaximumFeeExceededError, NoSuchElementError, ProviderError, TimeoutError } from '@tetherto/wdk-wallet'
@@ -178,7 +180,12 @@ describe('OneInchProtocol', () => {
       ['defaultSlippage as percent', { chainId: CHAIN_ID, apiKey: 'k', defaultSlippage: '0.5' }, 'config.defaultSlippage'],
       ['negative maxNetworkFeeBps', { chainId: CHAIN_ID, apiKey: 'k', maxNetworkFeeBps: -1 }, 'config.maxNetworkFeeBps'],
       ['negative bigint maxProtocolFeeBps', { chainId: CHAIN_ID, apiKey: 'k', maxProtocolFeeBps: -1n }, 'config.maxProtocolFeeBps'],
-      ['string maxProtocolFeeBps', { chainId: CHAIN_ID, apiKey: 'k', maxProtocolFeeBps: '10' }, 'config.maxProtocolFeeBps']
+      ['string maxProtocolFeeBps', { chainId: CHAIN_ID, apiKey: 'k', maxProtocolFeeBps: '10' }, 'config.maxProtocolFeeBps'],
+      ['zero timeoutMs', { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: 0 }, 'config.timeoutMs'],
+      ['negative timeoutMs', { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: -1 }, 'config.timeoutMs'],
+      ['fractional timeoutMs', { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: 1.5 }, 'config.timeoutMs'],
+      ['string timeoutMs', { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: '1000' }, 'config.timeoutMs'],
+      ['NaN timeoutMs', { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: NaN }, 'config.timeoutMs']
     ])('throws ValueError for %s', (_, config, message) => {
       expect(() => new OneInchProtocol(undefined, config)).toThrow(ValueError)
       expect(() => new OneInchProtocol(undefined, config)).toThrow(message)
@@ -186,6 +193,33 @@ describe('OneInchProtocol', () => {
 
     test('makes no request', () => {
       expect(fetch).not.toHaveBeenCalled()
+    })
+
+    test('passes timeoutMs to the API client, 30000 ms by default', () => {
+      expect(protocol._api._timeoutMs).toBe(30_000)
+      expect(new OneInchProtocol(undefined, { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: 5000 })._api._timeoutMs).toBe(5000)
+    })
+
+    test('surfaces an API timeout as a TIMEOUT OneInchApiError from quoteSwidge', async () => {
+      globalThis.fetch = jest.fn((url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))))
+      const quick = new OneInchProtocol(undefined, { chainId: CHAIN_ID, apiKey: 'k', timeoutMs: 20 })
+
+      const error = await quick.quoteSwidge({ fromToken: USDT0, toToken: USDC, fromTokenAmount: AMOUNT }).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error).toMatchObject({ status: 0, code: 'TIMEOUT' })
+    })
+
+    test('keeps the api key only inside the API client, out of the stored configuration', async () => {
+      const keyed = new OneInchProtocol(account, { chainId: CHAIN_ID, apiKey: 'nested-secret-key', referrer: REFERRER })
+
+      expect(keyed._config).not.toHaveProperty('apiKey')
+      expect(keyed._config).toMatchObject({ chainId: CHAIN_ID, referrer: REFERRER })
+      expect(inspect(keyed._api, { depth: null, showHidden: true })).not.toContain('nested-secret-key')
+      expect(JSON.stringify(keyed._config)).not.toContain('nested-secret-key')
+
+      await keyed.getSupportedTokens()
+      expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer nested-secret-key')
     })
   })
 

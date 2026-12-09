@@ -24,6 +24,12 @@ export const USDT_ETHEREUM_ADDRESS: string;
  */
 export const DEFAULT_BASE_URL: string;
 /**
+ * The default time limit of a 1inch API request, in milliseconds.
+ *
+ * @type {number}
+ */
+export const DEFAULT_TIMEOUT_MS: number;
+/**
  * The slippage tolerance used when neither the call nor the configuration sets one (0.5%).
  *
  * @type {number}

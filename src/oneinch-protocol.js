@@ -18,7 +18,7 @@ import { TimeoutError } from '@tetherto/wdk-wallet'
 import { AccountRequiredError, InvalidTokenError, NoSuchElementError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, SwidgeProtocol, ValueError } from '@tetherto/wdk-wallet/protocols'
 
 import OneInchApiClient from './api-client.js'
-import { DEFAULT_SLIPPAGE, MAX_INTEGRATOR_FEE, MAX_SLIPPAGE, NATIVE_TOKEN_ADDRESS, NATIVE_TOKEN_ALIASES, SUPPORTED_CHAINS, USDT_ETHEREUM_ADDRESS } from './constants.js'
+import { DEFAULT_SLIPPAGE, DEFAULT_TIMEOUT_MS, MAX_INTEGRATOR_FEE, MAX_SLIPPAGE, NATIVE_TOKEN_ADDRESS, NATIVE_TOKEN_ALIASES, SUPPORTED_CHAINS, USDT_ETHEREUM_ADDRESS } from './constants.js'
 import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSupportedError, OneInchApiError, OneInchFeeLimitExceededError, TransactionRevertedError } from './errors.js'
 
 /** @typedef {import('@tetherto/wdk-wallet').IWalletAccount} IWalletAccount */
@@ -46,6 +46,8 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
  * @property {number} [defaultSlippage] - The slippage tolerance as a decimal used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
  * @property {number | bigint} [maxNetworkFeeBps] - The maximum estimated network fee in basis points of the input amount (enforced fail-closed).
  * @property {number | bigint} [maxProtocolFeeBps] - The maximum 1inch fee in basis points of the input amount (enforced fail-closed).
+ * @property {number} [timeoutMs] - The time limit of each 1inch API request, in milliseconds (default: 30000); a request that
+ * exceeds it fails with an {@link OneInchApiError} of code `TIMEOUT`.
  */
 
 /**
@@ -105,6 +107,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @overload
    * @param {undefined} [account] - The wallet account to use to interact with the protocol.
    * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+   * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
    */
 
   /**
@@ -113,6 +116,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @overload
    * @param {IWalletAccountReadOnly} account - The wallet account to use to interact with the protocol.
    * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+   * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
    */
 
   /**
@@ -121,17 +125,20 @@ export default class OneInchProtocol extends SwidgeProtocol {
    * @overload
    * @param {IWalletAccount} account - The wallet account to use to interact with the protocol.
    * @param {OneInchProtocolConfig} [config] - The 1inch protocol configuration.
+   * @throws {ValueError} If the configuration is not valid (e.g. an unsupported chainId, an apiKey with a plain http baseUrl, or a non-positive timeoutMs).
    */
   constructor (account, config = {}) {
     super(account, config)
 
+    const { apiKey, ...settings } = config
+
     /**
-     * The 1inch protocol configuration.
+     * The 1inch protocol configuration, without the API key (only the API client keeps it, in a private field).
      *
      * @protected
-     * @type {OneInchProtocolConfig}
+     * @type {Omit<OneInchProtocolConfig, 'apiKey'>}
      */
-    this._config = config
+    this._config = settings
 
     /**
      * The configured chain id.
@@ -178,7 +185,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      * @protected
      * @type {OneInchApiClient}
      */
-    this._api = new OneInchApiClient({ apiKey: config.apiKey, baseUrl: config.baseUrl })
+    this._api = new OneInchApiClient({ apiKey, baseUrl: config.baseUrl, timeoutMs: OneInchProtocol._parseTimeout(config.timeoutMs) })
 
     /**
      * The 1inch router address (fetched once, on the first ERC-20 sale).
@@ -1133,6 +1140,19 @@ export default class OneInchProtocol extends SwidgeProtocol {
     if (config.apiKey === undefined && config.baseUrl === undefined) {
       throw new ValueError('Pass config.apiKey (a 1inch Business Portal key), or config.baseUrl pointing to a proxy that adds the key.')
     }
+  }
+
+  /** @private */
+  static _parseTimeout (value) {
+    if (value === undefined) {
+      return DEFAULT_TIMEOUT_MS
+    }
+
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      throw new ValueError(`config.timeoutMs '${value}' must be a positive integer number of milliseconds.`)
+    }
+
+    return value
   }
 
   /** @private */

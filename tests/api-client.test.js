@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 import { afterEach, describe, expect, jest, test } from '@jest/globals'
 
 import { ProviderError, ProviderErrorReason } from '@tetherto/wdk-wallet'
@@ -165,6 +167,85 @@ describe('OneInchApiClient', () => {
       const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
 
       expect(error.code).toBe('INVALID_RESPONSE')
+    })
+
+    test('wraps a failing body read as a NETWORK_ERROR with the cause', async () => {
+      const cause = new TypeError('terminated')
+      globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw cause } }))
+
+      const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
+
+      expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR', cause })
+    })
+  })
+
+  describe('timeout', () => {
+    const untilAborted = (signal) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason))
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    test('aborts a request that does not answer within timeoutMs with a TIMEOUT OneInchApiError', async () => {
+      const fetch = jest.fn((url, { signal }) => untilAborted(signal))
+      globalThis.fetch = fetch
+
+      const error = await new OneInchApiClient({ timeoutMs: 20 }).tokens(1).catch(e => e)
+
+      expect(error).toBeInstanceOf(OneInchApiError)
+      expect(error).toBeInstanceOf(ProviderError)
+      expect(error.status).toBe(0)
+      expect(error.code).toBe('TIMEOUT')
+      expect(error.reason).toBe(ProviderErrorReason.REQUEST_TIMEOUT)
+      expect(error.message).toContain('timed out after 20 ms')
+      expect(error.cause).toBeDefined()
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    })
+
+    test('times out after 30000 ms by default', async () => {
+      jest.useFakeTimers()
+      globalThis.fetch = jest.fn((url, { signal }) => untilAborted(signal))
+
+      let settled = false
+      const pending = new OneInchApiClient({}).tokens(1).catch(e => e).finally(() => { settled = true })
+
+      await jest.advanceTimersByTimeAsync(29_999)
+      expect(settled).toBe(false)
+
+      await jest.advanceTimersByTimeAsync(1)
+      expect((await pending).code).toBe('TIMEOUT')
+    })
+
+    test('also times out while reading a response body that never ends', async () => {
+      globalThis.fetch = jest.fn(async (url, { signal }) => ({ ok: true, status: 200, headers: new Headers(), text: () => untilAborted(signal) }))
+
+      const error = await new OneInchApiClient({ timeoutMs: 20 }).tokens(1).catch(e => e)
+
+      expect(error.code).toBe('TIMEOUT')
+    })
+
+    test.each([
+      ['a successful response', () => stubFetch({ '/tokens': { tokens: {} } })],
+      ['a failed request', () => { globalThis.fetch = jest.fn(async () => { throw new TypeError('fetch failed') }) }]
+    ])('clears its timer after %s', async (_, stub) => {
+      jest.useFakeTimers()
+      stub()
+
+      await new OneInchApiClient({}).tokens(1).catch(() => {})
+
+      expect(jest.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('api key', () => {
+    test('is not exposed through JSON.stringify or util.inspect', () => {
+      const client = new OneInchApiClient({ apiKey: 'client-secret-key' })
+
+      expect(JSON.stringify(client)).not.toContain('client-secret-key')
+      expect(inspect(client, { depth: null, showHidden: true })).not.toContain('client-secret-key')
+      expect(Object.values(client)).not.toContain('client-secret-key')
     })
   })
 })

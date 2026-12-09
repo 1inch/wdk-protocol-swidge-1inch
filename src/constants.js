@@ -50,6 +50,13 @@ export const USDT_ETHEREUM_ADDRESS = '0xdAC17F958D2ee523a2206206994597C13D831ec7
 export const DEFAULT_BASE_URL = 'https://api.1inch.com'
 
 /**
+ * The default time limit of a 1inch API request, in milliseconds.
+ *
+ * @type {number}
+ */
+export const DEFAULT_TIMEOUT_MS = 30_000
+
+/**
  * The slippage tolerance used when neither the call nor the configuration sets one (0.5%).
  *
  * @type {number}
