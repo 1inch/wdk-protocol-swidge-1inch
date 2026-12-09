@@ -29,7 +29,22 @@
     "lint": "standard",
     "lint:fix": "standard --fix",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
-    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage"
+    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage",
+    "e2e": "node tests/e2e/swap-live.js"
+  },
+  "files": [
+    "index.js",
+    "bare.js",
+    "src",
+    "types",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "jest": {
+    "coveragePathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/"
+    ]
   },
   "dependencies": {
     "@tetherto/wdk-wallet": "^1.0.0-beta.26",
