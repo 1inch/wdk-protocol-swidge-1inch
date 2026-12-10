@@ -435,7 +435,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
   }
 
   /**
-   * Retrieves the tokens 1inch can swap on a chain: `GET /swap/v6.1/{chainId}/tokens`.
+   * Retrieves 1inch's whitelisted tokens on a chain: `GET /swap/v6.1/{chainId}/tokens`, which serves the Tokens API whitelist.
    *
    * @param {SwidgeSupportedTokensOptions} [options] - `fromChain` selects the chain (default: the configured chain); `toChain`, if set, must equal it.
    * @returns {Promise<SwidgeSupportedToken[]>} The supported tokens.

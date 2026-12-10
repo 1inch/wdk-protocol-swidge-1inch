@@ -57,7 +57,7 @@ export default class OneInchApiClient {
      */
     allowance(chainId: number, params: QueryParams): Promise<any>;
     /**
-     * Fetches the tokens 1inch can swap on a chain: `GET /swap/v6.1/{chainId}/tokens`.
+     * Fetches 1inch's whitelisted tokens on a chain: `GET /swap/v6.1/{chainId}/tokens`, which serves the Tokens API whitelist.
      *
      * @param {number} chainId - The chain id.
      * @returns {Promise<any>} The parsed response body (`{ tokens: { [address]: TokenInfo } }`).
