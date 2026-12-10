@@ -16,6 +16,7 @@ Record every release. For each breaking change, add the steps callers need to mi
 
 ### Changed
 
+- A 1inch gateway `baseUrl` (`api.1inch.com`, `api-staging.1inch.com`, `api.1inch.dev`) without `apiKey` is refused at construction with `ValueError`, instead of failing every request with 401.
 - The swap is sent with `gasLimit` and `gasPrice` from the `/swap` response (a legacy-priced transaction at 1inch's quoted gas price and limit), so the wallet no longer re-estimates it.
 - A quote without `feeAmount` has no `protocol` fee line; with `maxProtocolFeeBps` set, `swidge` refuses it (`OneInchFeeLimitExceededError` with `actualBps: null`) before any approval.
 - A failing or unreadable Gas Price API reply no longer fails `quoteSwidge`: the `network` fee line is left out, and `maxNetworkFeeBps` still refuses the swap.
@@ -27,7 +28,7 @@ Record every release. For each breaking change, add the steps callers need to mi
 
 - The API key is kept in a private field of the API client and is no longer part of the protocol's stored configuration, so `JSON.stringify` and `util.inspect` do not show it.
 
-## [1.0.0-beta.1]
+## [1.0.0-rc.0]
 
 ### Added
 
