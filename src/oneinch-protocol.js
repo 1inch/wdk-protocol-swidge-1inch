@@ -91,6 +91,8 @@ const HTTPS_URL_REGEX = /^https:\/\//i
 
 const LOOPBACK_HTTP_URL_REGEX = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
 
+const ONEINCH_GATEWAY_URL_REGEX = /^https?:\/\/api(-staging)?\.1inch\.(com|dev)(:\d+)?(\/|$)/i
+
 const MICROS = 1_000_000n
 
 /**
@@ -1139,6 +1141,13 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     if (config.apiKey === undefined && config.baseUrl === undefined) {
       throw new ValueError('Pass config.apiKey (a 1inch Business Portal key), or config.baseUrl pointing to a proxy that adds the key.')
+    }
+
+    if (config.apiKey === undefined && ONEINCH_GATEWAY_URL_REGEX.test(config.baseUrl)) {
+      throw new ValueError(
+        `config.baseUrl '${config.baseUrl}' is a 1inch API gateway, which needs config.apiKey (a 1inch Business Portal key). ` +
+        'Leave out config.apiKey only when config.baseUrl points to your own proxy that adds the key.'
+      )
     }
   }
 

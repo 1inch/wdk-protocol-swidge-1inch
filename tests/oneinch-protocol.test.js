@@ -152,6 +152,10 @@ describe('OneInchProtocol', () => {
       expect(() => new OneInchProtocol(undefined, { chainId: CHAIN_ID, baseUrl: 'http://proxy.internal:8080' })).not.toThrow()
     })
 
+    test.each([['https://api.1inch.com.proxy.example.com'], ['https://my-api.1inch.company.example']])('accepts proxy baseUrl %p that only looks like a 1inch gateway without an apiKey', (baseUrl) => {
+      expect(() => new OneInchProtocol(undefined, { chainId: CHAIN_ID, baseUrl })).not.toThrow()
+    })
+
     test.each([[42161n], ['42161']])('accepts chainId %p as bigint or numeric string', (chainId) => {
       expect(() => new OneInchProtocol(undefined, { chainId, apiKey: 'k' })).not.toThrow()
     })
@@ -170,6 +174,9 @@ describe('OneInchProtocol', () => {
       ['plain http baseUrl with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://proxy.example.com' }, 'must use https'],
       ['http look-alike of localhost with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://localhost.evil.com' }, 'must use https'],
       ['http look-alike of 127.0.0.1 with an apiKey', { chainId: CHAIN_ID, apiKey: 'k', baseUrl: 'http://127.0.0.1.evil.com:8080' }, 'must use https'],
+      ['1inch gateway baseUrl without an apiKey', { chainId: CHAIN_ID, baseUrl: 'https://api.1inch.com' }, 'needs config.apiKey'],
+      ['1inch staging gateway baseUrl without an apiKey', { chainId: CHAIN_ID, baseUrl: 'https://API-STAGING.1inch.com/' }, 'needs config.apiKey'],
+      ['legacy 1inch gateway baseUrl without an apiKey', { chainId: CHAIN_ID, baseUrl: 'https://api.1inch.dev:443' }, 'needs config.apiKey'],
       ['fee above 3%', { chainId: CHAIN_ID, apiKey: 'k', fee: 0.031, referrer: REFERRER }, 'config.fee'],
       ['zero fee', { chainId: CHAIN_ID, apiKey: 'k', fee: 0, referrer: REFERRER }, 'config.fee'],
       ['fee as percent string', { chainId: CHAIN_ID, apiKey: 'k', fee: '1', referrer: REFERRER }, 'config.fee'],

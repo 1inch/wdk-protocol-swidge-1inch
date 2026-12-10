@@ -61,7 +61,7 @@ CONFIRM_SWAP=yes node --env-file=.env examples/swap-usdt0-to-usdc.js     # appro
 | Option | Type | Unit | Default | Meaning |
 |---|---|---|---|---|
 | `chainId` | `number \| bigint \| string` | chain id | — (required) | The chain of the bound account. Must be one of the supported chains below. |
-| `apiKey` | `string` | — | — | A 1inch Business Portal key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to your own proxy. |
+| `apiKey` | `string` | — | — | A 1inch Business Portal key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to your own proxy; a 1inch gateway `baseUrl` (`api.1inch.com`, `api-staging.1inch.com`, `api.1inch.dev`) without it is refused at construction. |
 | `baseUrl` | `string` | URL | `https://api.1inch.com` | Where requests go. Point it to your backend proxy to keep the key off the device; the proxy must add the key and forward both `/swap/v6.1/*` and `/gas-price/v1.6/*`. With `apiKey` set it must be `https://`, except `http://localhost`, `http://127.0.0.1` and `http://[::1]` on any port; without `apiKey`, plain `http://` is allowed. |
 | `fee` | `number` | decimal of the sell amount (`0.01` = 1%) | none | Integrator fee, `0 < fee ≤ 0.03`, precision 0.0001% (`0.000001`). Requires `referrer`. |
 | `referrer` | `string` | address | — | Receives the integrator fee. |
