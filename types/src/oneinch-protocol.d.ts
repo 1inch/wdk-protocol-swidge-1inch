@@ -86,7 +86,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
      */
     protected _feeMicros: number;
     /**
-     * The slippage tolerance used when a call sets none, as a decimal.
+     * The slippage tolerance used when a call sets none, as a decimal fraction (e.g. 0.005 for 0.5%).
      *
      * @protected
      * @type {number}
@@ -412,7 +412,7 @@ export type OneInchProtocolConfig = {
      */
     baseUrl?: string;
     /**
-     * - The integrator fee as a decimal of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
+     * - The integrator fee as a decimal fraction of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
      */
     fee?: number;
     /**
@@ -420,7 +420,7 @@ export type OneInchProtocolConfig = {
      */
     referrer?: string;
     /**
-     * - The slippage tolerance as a decimal used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
+     * - The slippage tolerance as a decimal fraction used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
      */
     defaultSlippage?: number;
     /**
@@ -451,7 +451,7 @@ export type SwidgeRequest = {
      */
     amount: bigint;
     /**
-     * - The slippage tolerance as a decimal.
+     * - The slippage tolerance as a decimal fraction (e.g. 0.005 for 0.5%).
      */
     slippage: number;
     /**

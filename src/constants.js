@@ -64,14 +64,14 @@ export const DEFAULT_TIMEOUT_MS = 30_000
 export const DEFAULT_SLIPPAGE = 0.005
 
 /**
- * The highest slippage tolerance the module accepts (50%), as a decimal.
+ * The highest slippage tolerance the module accepts (50%), as a decimal fraction (0.5).
  *
  * @type {number}
  */
 export const MAX_SLIPPAGE = 0.5
 
 /**
- * The highest integrator fee the 1inch Classic Swap API accepts (3%), as a decimal.
+ * The highest integrator fee the 1inch Classic Swap API accepts (3%), as a decimal fraction (0.03).
  *
  * @type {number}
  */

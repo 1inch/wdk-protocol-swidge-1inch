@@ -41,9 +41,9 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
  * @property {number | bigint | string} chainId - The EVM chain id of the bound account; must be one of the supported chains.
  * @property {string} [apiKey] - The 1inch Business Portal API key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to a proxy that adds the key.
  * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
- * @property {number} [fee] - The integrator fee as a decimal of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
+ * @property {number} [fee] - The integrator fee as a decimal fraction of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
  * @property {string} [referrer] - The address that receives the integrator fee.
- * @property {number} [defaultSlippage] - The slippage tolerance as a decimal used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
+ * @property {number} [defaultSlippage] - The slippage tolerance as a decimal fraction used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
  * @property {number | bigint} [maxNetworkFeeBps] - The maximum estimated network fee in basis points of the input amount (enforced fail-closed).
  * @property {number | bigint} [maxProtocolFeeBps] - The maximum 1inch fee in basis points of the input amount (enforced fail-closed).
  * @property {number} [timeoutMs] - The time limit of each 1inch API request, in milliseconds (default: 30000); a request that
@@ -55,7 +55,7 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
  * @property {string} fromToken - The normalized sell token address.
  * @property {string} toToken - The normalized buy token address.
  * @property {bigint} amount - The exact input amount (in base unit).
- * @property {number} slippage - The slippage tolerance as a decimal.
+ * @property {number} slippage - The slippage tolerance as a decimal fraction (e.g. 0.005 for 0.5%).
  * @property {bigint} [minAmountOut] - The caller's minimum output amount (in base unit).
  * @property {string} [recipient] - The address that receives the output tokens.
  */
@@ -159,7 +159,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
     this._feeMicros = OneInchProtocol._parseIntegratorFee(config)
 
     /**
-     * The slippage tolerance used when a call sets none, as a decimal.
+     * The slippage tolerance used when a call sets none, as a decimal fraction (e.g. 0.005 for 0.5%).
      *
      * @protected
      * @type {number}
