@@ -40,7 +40,7 @@ import { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSuppor
  * @typedef {Object} OneInchProtocolConfig
  * @property {number | bigint | string} chainId - The EVM chain id of the bound account; must be one of the supported chains.
  * @property {string} [apiKey] - The 1inch Business Portal API key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to a proxy that adds the key.
- * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
+ * @property {string} [baseUrl] - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*`, `/gas-price/v1.6/*` and `/token/v1.7/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
  * @property {number} [fee] - The integrator fee as a decimal fraction of the input amount (e.g. 0.01 for 1%), 0 < fee ≤ 0.03. Requires `referrer`.
  * @property {string} [referrer] - The address that receives the integrator fee.
  * @property {number} [defaultSlippage] - The slippage tolerance as a decimal fraction used when a call sets none (default: 0.005, i.e. 0.5%), 0 < x ≤ 0.5.
@@ -435,7 +435,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
   }
 
   /**
-   * Retrieves 1inch's whitelisted tokens on a chain: `GET /swap/v6.1/{chainId}/tokens`, which serves the Tokens API whitelist.
+   * Retrieves 1inch's whitelisted tokens on a chain from the Tokens API: `GET /token/v1.7/{chainId}`.
    *
    * @param {SwidgeSupportedTokensOptions} [options] - `fromChain` selects the chain (default: the configured chain); `toChain`, if set, must equal it.
    * @returns {Promise<SwidgeSupportedToken[]>} The supported tokens.
@@ -456,11 +456,13 @@ export default class OneInchProtocol extends SwidgeProtocol {
 
     const response = await this._api.tokens(chainId)
 
-    if (!response.tokens || typeof response.tokens !== 'object') {
-      throw OneInchProtocol._invalidResponse('tokens', 'the response has no tokens object')
+    const tokens = Object.values(response)
+
+    if (!tokens.every(OneInchProtocol._isTokenInfo)) {
+      throw OneInchProtocol._invalidResponse('tokens', 'the response is not a map of token infos')
     }
 
-    return Object.values(response.tokens).map(token => ({
+    return tokens.filter(token => token.isWhitelisted !== false).map(token => ({
       token: token.address,
       address: token.address,
       chain: chainId,
@@ -1269,6 +1271,11 @@ export default class OneInchProtocol extends SwidgeProtocol {
     }
 
     return token
+  }
+
+  /** @private */
+  static _isTokenInfo (token) {
+    return OneInchProtocol._isAddress(token?.address) && typeof token.symbol === 'string' && Number.isInteger(token.decimals)
   }
 
   /** @private */

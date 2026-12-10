@@ -48,10 +48,10 @@ describe('OneInchApiClient', () => {
       expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/56/approve/allowance?tokenAddress=0xt&walletAddress=0xw')
     })
 
-    test('tokens calls /tokens', async () => {
-      const fetch = stubFetch({ '/tokens': { tokens: {} } })
+    test('tokens calls the Tokens API v1.7', async () => {
+      const fetch = stubFetch({ '/token/v1.7/8453': {} })
       await new OneInchApiClient({ apiKey: 'k' }).tokens(8453)
-      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/swap/v6.1/8453/tokens')
+      expect(fetch.mock.calls[0][0]).toBe('https://api.1inch.com/token/v1.7/8453')
     })
 
     test('gasPrice calls /gas-price/v1.6/{chainId}', async () => {
@@ -61,10 +61,10 @@ describe('OneInchApiClient', () => {
     })
 
     test('uses a custom base url without a trailing slash and sends no Authorization header without a key', async () => {
-      const fetch = stubFetch({ '/tokens': { tokens: {} } })
+      const fetch = stubFetch({ '/token/v1.7/1': {} })
       await new OneInchApiClient({ baseUrl: 'https://proxy.example.com/1inch///' }).tokens(1)
       const [url, init] = fetch.mock.calls[0]
-      expect(url).toBe('https://proxy.example.com/1inch/swap/v6.1/1/tokens')
+      expect(url).toBe('https://proxy.example.com/1inch/token/v1.7/1')
       expect(init.headers).toEqual({ Accept: 'application/json' })
     })
 
@@ -108,7 +108,7 @@ describe('OneInchApiClient', () => {
       [503, ProviderErrorReason.INTERNAL_SERVER_ERROR],
       [429, undefined]
     ])('maps HTTP %i to reason %s', async (status, reason) => {
-      stubFetch({ '/tokens': jsonResponse({ message: 'nope' }, { status }) })
+      stubFetch({ '/token/v1.7/1': jsonResponse({ message: 'nope' }, { status }) })
 
       const error = await new OneInchApiClient({ apiKey: 'k' }).tokens(1).catch(e => e)
 
@@ -120,7 +120,7 @@ describe('OneInchApiClient', () => {
     })
 
     test('uses the body error field as code and description when no code is given', async () => {
-      stubFetch({ '/tokens': jsonResponse({ error: 'Payment Required' }, { status: 402 }) })
+      stubFetch({ '/token/v1.7/1': jsonResponse({ error: 'Payment Required' }, { status: 402 }) })
 
       const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
 
@@ -129,7 +129,7 @@ describe('OneInchApiClient', () => {
     })
 
     test('handles a non-JSON error body', async () => {
-      stubFetch({ '/tokens': new Response('<html>bad gateway</html>', { status: 502 }) })
+      stubFetch({ '/token/v1.7/1': new Response('<html>bad gateway</html>', { status: 502 }) })
 
       const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
 
@@ -152,7 +152,7 @@ describe('OneInchApiClient', () => {
     })
 
     test('rejects a 2xx response that is not JSON with INVALID_RESPONSE', async () => {
-      stubFetch({ '/tokens': new Response('not json', { status: 200 }) })
+      stubFetch({ '/token/v1.7/1': new Response('not json', { status: 200 }) })
 
       const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
 
@@ -162,7 +162,7 @@ describe('OneInchApiClient', () => {
     })
 
     test('rejects an empty 2xx response with INVALID_RESPONSE', async () => {
-      stubFetch({ '/tokens': new Response('', { status: 200 }) })
+      stubFetch({ '/token/v1.7/1': new Response('', { status: 200 }) })
 
       const error = await new OneInchApiClient({}).tokens(1).catch(e => e)
 
@@ -251,7 +251,7 @@ describe('OneInchApiClient', () => {
     })
 
     test.each([
-      ['a successful response', () => stubFetch({ '/tokens': { tokens: {} } })],
+      ['a successful response', () => stubFetch({ '/token/v1.7/1': {} })],
       ['a failed request', () => { globalThis.fetch = jest.fn(async () => { throw new TypeError('fetch failed') }) }]
     ])('clears its timer after %s', async (_, stub) => {
       jest.useFakeTimers()

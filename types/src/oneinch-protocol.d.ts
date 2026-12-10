@@ -27,6 +27,8 @@ export default class OneInchProtocol extends SwidgeProtocol {
     /** @private */
     private static _normalizeToken;
     /** @private */
+    private static _isTokenInfo;
+    /** @private */
     private static _isAddress;
     /** @private */
     private static _toPercent;
@@ -408,7 +410,7 @@ export type OneInchProtocolConfig = {
      */
     apiKey?: string;
     /**
-     * - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*` and `/gas-price/v1.6/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
+     * - The API base URL (default: 'https://api.1inch.com'). A proxy must forward `/swap/v6.1/*`, `/gas-price/v1.6/*` and `/token/v1.7/*`. Must be https when `apiKey` is set, except for `http://localhost`, `http://127.0.0.1` and `http://[::1]` (any port).
      */
     baseUrl?: string;
     /**

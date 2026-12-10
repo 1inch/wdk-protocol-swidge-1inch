@@ -53,10 +53,8 @@ const SWAP = {
 }
 
 const TOKENS = {
-  tokens: {
-    [USDT0.toLowerCase()]: { address: USDT0, symbol: 'USD₮0', name: 'USD₮0', decimals: 6, logoURI: 'x', tags: [] },
-    [USDC.toLowerCase()]: { address: USDC, symbol: 'USDC', name: 'USD Coin', decimals: 6 }
-  }
+  [USDT0.toLowerCase()]: { address: USDT0, symbol: 'USD₮0', name: 'USD₮0', decimals: 6, logoURI: 'x', tags: [], isWhitelisted: true },
+  [USDC.toLowerCase()]: { address: USDC, symbol: 'USDC', name: 'USD Coin', decimals: 6 }
 }
 
 const originalFetch = globalThis.fetch
@@ -67,7 +65,8 @@ function routes (overrides = {}) {
     '/swap': SWAP,
     '/approve/spender': { address: ROUTER },
     '/approve/allowance': { allowance: '0' },
-    '/tokens': TOKENS,
+    '/token/v1.7/42161': TOKENS,
+    '/token/v1.7/56': TOKENS,
     '/gas-price/v1.6/42161': GAS_PRICE_EIP1559,
     '/gas-price/v1.6/56': GAS_PRICE_LEGACY,
     '/gas-price/v1.6/1': GAS_PRICE_EIP1559,
@@ -133,7 +132,7 @@ describe('OneInchProtocol', () => {
       await proxied.getSupportedTokens()
 
       const [url, init] = fetch.mock.calls[0]
-      expect(url).toBe('https://proxy.example.com/1inch/swap/v6.1/42161/tokens')
+      expect(url).toBe('https://proxy.example.com/1inch/token/v1.7/42161')
       expect(init.headers.Authorization).toBeUndefined()
     })
 
@@ -1176,13 +1175,13 @@ describe('OneInchProtocol', () => {
         { token: USDT0, address: USDT0, chain: CHAIN_ID, symbol: 'USD₮0', decimals: 6, name: 'USD₮0' },
         { token: USDC, address: USDC, chain: CHAIN_ID, symbol: 'USDC', decimals: 6, name: 'USD Coin' }
       ])
-      expect(callsTo(fetch, '/tokens')[0].url.pathname).toBe('/swap/v6.1/42161/tokens')
+      expect(callsTo(fetch, '/42161')[0].url.pathname).toBe('/token/v1.7/42161')
     })
 
     test('should filter tokens by chain when options are provided', async () => {
       const tokens = await protocol.getSupportedTokens({ fromChain: 56, toChain: '56' })
 
-      expect(callsTo(fetch, '/tokens')[0].url.pathname).toBe('/swap/v6.1/56/tokens')
+      expect(callsTo(fetch, '/56')[0].url.pathname).toBe('/token/v1.7/56')
       expect(tokens.every(token => token.chain === 56)).toBe(true)
     })
 
@@ -1196,14 +1195,28 @@ describe('OneInchProtocol', () => {
       expect(fetch).not.toHaveBeenCalled()
     })
 
-    test('throws OneInchApiError when the response has no tokens', async () => {
-      stubFetch(routes({ '/tokens': { foo: 1 } }))
+    test('leaves out tokens the Tokens API marks as not whitelisted', async () => {
+      stubFetch(routes({ '/token/v1.7/42161': { ...TOKENS, [USDT0.toLowerCase()]: { ...TOKENS[USDT0.toLowerCase()], isWhitelisted: false } } }))
+
+      const tokens = await protocol.getSupportedTokens()
+
+      expect(tokens.map(token => token.address)).toEqual([USDC])
+    })
+
+    test('returns an empty list for an empty token map', async () => {
+      stubFetch(routes({ '/token/v1.7/42161': {} }))
+
+      await expect(protocol.getSupportedTokens()).resolves.toEqual([])
+    })
+
+    test('throws OneInchApiError when the response is not a map of token infos', async () => {
+      stubFetch(routes({ '/token/v1.7/42161': { foo: 1 } }))
 
       await expect(protocol.getSupportedTokens()).rejects.toMatchObject({ name: 'OneInchApiError', code: 'INVALID_RESPONSE' })
     })
 
     test('propagates 1inch API errors', async () => {
-      stubFetch(routes({ '/tokens': jsonResponse({ error: 'Unauthorized' }, { status: 401 }) }))
+      stubFetch(routes({ '/token/v1.7/42161': jsonResponse({ error: 'Unauthorized' }, { status: 401 }) }))
 
       await expect(protocol.getSupportedTokens()).rejects.toMatchObject({ name: 'OneInchApiError', reason: 'UNAUTHORIZED' })
     })

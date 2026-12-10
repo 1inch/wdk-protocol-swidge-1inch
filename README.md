@@ -62,7 +62,7 @@ CONFIRM_SWAP=yes node --env-file=.env examples/swap-usdt0-to-usdc.js     # appro
 |---|---|---|---|---|
 | `chainId` | `number \| bigint \| string` | chain id | — (required) | The chain of the bound account. Must be one of the supported chains below. |
 | `apiKey` | `string` | — | — | A 1inch Business Portal key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to your own proxy; a 1inch gateway `baseUrl` (`api.1inch.com`, `api-staging.1inch.com`, `api.1inch.dev`) without it is refused at construction. |
-| `baseUrl` | `string` | URL | `https://api.1inch.com` | Where requests go. Point it to your backend proxy to keep the key off the device; the proxy must add the key and forward both `/swap/v6.1/*` and `/gas-price/v1.6/*`. With `apiKey` set it must be `https://`, except `http://localhost`, `http://127.0.0.1` and `http://[::1]` on any port; without `apiKey`, plain `http://` is allowed. |
+| `baseUrl` | `string` | URL | `https://api.1inch.com` | Where requests go. Point it to your backend proxy to keep the key off the device; the proxy must add the key and forward `/swap/v6.1/*`, `/gas-price/v1.6/*` and `/token/v1.7/*`. With `apiKey` set it must be `https://`, except `http://localhost`, `http://127.0.0.1` and `http://[::1]` on any port; without `apiKey`, plain `http://` is allowed. |
 | `fee` | `number` | decimal of the sell amount (`0.01` = 1%) | none | Integrator fee, `0 < fee ≤ 0.03`, precision 0.0001% (`0.000001`). Requires `referrer`. |
 | `referrer` | `string` | address | — | Receives the integrator fee. |
 | `defaultSlippage` | `number` | decimal (`0.005` = 0.5%) | `0.005` | Slippage tolerance used when a call passes none, `0 < x ≤ 0.5`. |
@@ -99,7 +99,7 @@ The list is built in (`SUPPORTED_CHAINS`); 1inch has no chain-list endpoint.
 | `swidge(options, config?)` | full account | Quote, check `minAmountOut` against the quote, check fee caps and the balance, approve the exact amount if needed (and wait), build the swap, check the whole `/swap` response, then send it. `config` may override `maxNetworkFeeBps` / `maxProtocolFeeBps` for this call. |
 | `getSwidgeStatus(id, options?)` | account with a provider | Read the swap transaction from the chain: `pending`, `completed` or `failed`. `id` is `<chainId>:<txHash>` or a bare hash. See "Swap status" for accounts without `getTransaction()`. |
 | `getSupportedChains()` | nothing | The 17 chains above. No request. |
-| `getSupportedTokens(options?)` | no account | 1inch's whitelisted tokens on the configured chain (or `options.fromChain`), as served by the Swap API's `/tokens` (which reads the Tokens API whitelist). Tokens outside the list can still be swapped by address. |
+| `getSupportedTokens(options?)` | no account | 1inch's whitelisted tokens on the configured chain (or `options.fromChain`), from the Tokens API v1.7 (the same list the Swap API's `/tokens` serves). Tokens outside the list can still be swapped by address. |
 | `swap(options)` / `quoteSwap(options)` | as `swidge` / `quoteSwidge` | Inherited from WDK's `SwidgeProtocol`, not redefined here. `swap` passes no per-call config, so only the constructor caps apply; it returns the swidge `id` as `hash`. Its `fee` is the WDK base class's plain sum of all fee amounts, which mixes units (native-token wei plus sell-token base units) — read the itemised `fees` of `quoteSwidge` / `swidge` instead. |
 | `bridge` / `quoteBridge` | — | Not supported: they ask for another chain and throw `CrossChainNotSupportedError` (or `ValueError` when the target chain is the configured one, because source and destination token are then identical). |
 
@@ -168,7 +168,7 @@ Requests go to `baseUrl` (default `https://api.1inch.com`), each with a `timeout
 | `quoteSwidge`, `quoteSwap` | `GET /swap/v6.1/{chain}/quote`, then `GET /gas-price/v1.6/{chain}` | none |
 | `swidge`, `swap` | the two above; with `maxNetworkFeeBps` set and an ERC-20 sell token, one more `/quote` (native → sell token). `GET /swap/v6.1/{chain}/approve/spender` (once per instance, for native sales too: it is the expected swap target). ERC-20 only: `GET /swap/v6.1/{chain}/approve/allowance` only if the account cannot read allowances. Then `GET /swap/v6.1/{chain}/swap`, retried up to 3 times, 2 s apart, if 1inch does not yet see a just-confirmed approval. | `getAddress`, `getTokenBalance` (ERC-20) or `getBalance` (native) when the account has it, `getAllowance`, `approve` + `waitForTransaction` (when the allowance is short; on Ethereum USD₮ with a non-zero allowance, an approval to 0 first), `sendTransaction` with `gasLimit` and `gasPrice` |
 | `getSwidgeStatus` | none | `getTransaction`, or `getTransactionByHash` + `getTransactionReceipt`, or `getTransactionReceipt` (see "Swap status") |
-| `getSupportedTokens` | `GET /swap/v6.1/{chain}/tokens` | none |
+| `getSupportedTokens` | `GET /token/v1.7/{chain}` | none |
 | `getSupportedChains` | none | none |
 
 The module writes nothing to the console and keeps no telemetry.

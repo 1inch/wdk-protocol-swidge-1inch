@@ -57,10 +57,10 @@ export default class OneInchApiClient {
      */
     allowance(chainId: number, params: QueryParams): Promise<any>;
     /**
-     * Fetches 1inch's whitelisted tokens on a chain: `GET /swap/v6.1/{chainId}/tokens`, which serves the Tokens API whitelist.
+     * Fetches 1inch's whitelisted tokens on a chain from the Tokens API: `GET /token/v1.7/{chainId}`.
      *
      * @param {number} chainId - The chain id.
-     * @returns {Promise<any>} The parsed response body (`{ tokens: { [address]: TokenInfo } }`).
+     * @returns {Promise<any>} The parsed response body (`{ [address]: TokenInfo }`).
      * @throws {OneInchApiError} If the request fails or times out (`code: 'TIMEOUT'`).
      */
     tokens(chainId: number): Promise<any>;
