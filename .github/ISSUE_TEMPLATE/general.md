@@ -45,4 +45,4 @@ Node v22.13.1 x64
 
 ### Package version
 
-@1inch/wdk-protocol-swidge-1inch v1.0.0-beta.1
+@1inch/wdk-protocol-swidge-1inch v1.0.0-rc.0

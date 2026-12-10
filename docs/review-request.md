@@ -1,7 +1,7 @@
 # WDK module review request — `@1inch/wdk-protocol-swidge-1inch`
 
 - Module type: `swidge` (same-chain EVM swaps through the 1inch Classic Swap API v6.1)
-- Version: `1.0.0-beta.1`
+- Version: `1.0.0-rc.0`
 - Repository: `1inch/wdk-protocol-swidge-1inch` on GitHub (still to be created)
 - Commit to review (full SHA): `<FULL_COMMIT_SHA — fill in after the repository is pushed>`
 - Submitted through: the WDK Tech Contributors form (not submitted yet)
@@ -32,7 +32,7 @@ A box is ticked only when the check was actually run on the commit above; every 
 - [ ] End-to-end through Core and the real wallet package on a fork or live — **partially.** `tests/wdk-core.test.js` runs the real `@tetherto/wdk` and `@tetherto/wdk-wallet-evm`, but with stubbed HTTP and an RPC stub that fails on any call, so no chain is involved. `tests/e2e/swap-live.js` (`npm run e2e`) is ready to run: it quotes, and swaps only with `CONFIRM_SWAP=yes`. Its quote path was exercised against a local stub of the 1inch API. A live run needs a 1inch API key and a funded wallet, neither of which was available, so no live or fork transaction is recorded yet.
 - [x] Bare run (see "Rules"), so no waiver is needed.
 - [x] The README has every required section: install, runnable example (Core + `wdk-wallet-evm`), configuration with units, chains and operations, errors with caller actions, fees and caps, provider requests, limitations, supported WDK versions, support contacts and security.
-- [x] `CHANGELOG.md` has a `1.0.0-beta.1` entry.
+- [x] `CHANGELOG.md` has a `1.0.0-rc.0` entry.
 - [x] `SECURITY.md` says to report privately to security@1inch.com and not in public issues.
 - [x] `.env.example` lists every variable that the examples and the e2e script read.
 - [x] Examples use Tether assets: USD₮0 → USDC on Arbitrum (`examples/swap-usdt0-to-usdc.js`, `examples/quote-without-wallet.js`). Both ran against a local stub of the 1inch API.
