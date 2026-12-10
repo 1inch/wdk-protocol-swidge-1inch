@@ -1203,6 +1203,14 @@ describe('OneInchProtocol', () => {
       expect(tokens.map(token => token.address)).toEqual([USDC])
     })
 
+    test('leaves out tokens the Tokens API flags as trading-restricted', async () => {
+      stubFetch(routes({ '/token/v1.7/42161': { ...TOKENS, [USDC.toLowerCase()]: { ...TOKENS[USDC.toLowerCase()], tradingRestricted: true } } }))
+
+      const tokens = await protocol.getSupportedTokens()
+
+      expect(tokens.map(token => token.address)).toEqual([USDT0])
+    })
+
     test('returns an empty list for an empty token map', async () => {
       stubFetch(routes({ '/token/v1.7/42161': {} }))
 

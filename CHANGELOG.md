@@ -16,7 +16,7 @@ Record every release. For each breaking change, add the steps callers need to mi
 
 ### Changed
 
-- `getSupportedTokens` reads the whitelist straight from the Tokens API (`GET /token/v1.7/{chain}`, which covers all 17 chains) instead of the Swap API's `/tokens`, which only proxies it. A proxy `baseUrl` must now also forward `/token/v1.7/*`.
+- `getSupportedTokens` reads the whitelist straight from the Tokens API (`GET /token/v1.7/{chain}`, which covers all 17 chains) instead of the Swap API's `/tokens`, which only proxies it. Tokens flagged `tradingRestricted` are left out. A proxy `baseUrl` must now also forward `/token/v1.7/*`.
 - A 1inch gateway `baseUrl` (`api.1inch.com`, `api-staging.1inch.com`, `api.1inch.dev`) without `apiKey` is refused at construction with `ValueError`, instead of failing every request with 401.
 - The swap is sent with `gasLimit` and `gasPrice` from the `/swap` response (a legacy-priced transaction at 1inch's quoted gas price and limit), so the wallet no longer re-estimates it.
 - A quote without `feeAmount` has no `protocol` fee line; with `maxProtocolFeeBps` set, `swidge` refuses it (`OneInchFeeLimitExceededError` with `actualBps: null`) before any approval.

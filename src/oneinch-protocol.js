@@ -462,7 +462,7 @@ export default class OneInchProtocol extends SwidgeProtocol {
       throw OneInchProtocol._invalidResponse('tokens', 'the response is not a map of token infos')
     }
 
-    return tokens.filter(token => token.isWhitelisted !== false).map(token => ({
+    return tokens.filter(token => token.isWhitelisted !== false && token.tradingRestricted !== true).map(token => ({
       token: token.address,
       address: token.address,
       chain: chainId,

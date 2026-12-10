@@ -63,16 +63,16 @@ CONFIRM_SWAP=yes node --env-file=.env examples/swap-usdt0-to-usdc.js     # appro
 | `chainId` | `number \| bigint \| string` | chain id | — (required) | The chain of the bound account. Must be one of the supported chains below. |
 | `apiKey` | `string` | — | — | A 1inch Business Portal key, sent as `Authorization: Bearer <apiKey>`. Required unless `baseUrl` points to your own proxy; a 1inch gateway `baseUrl` (`api.1inch.com`, `api-staging.1inch.com`, `api.1inch.dev`) without it is refused at construction. |
 | `baseUrl` | `string` | URL | `https://api.1inch.com` | Where requests go. Point it to your backend proxy to keep the key off the device; the proxy must add the key and forward `/swap/v6.1/*`, `/gas-price/v1.6/*` and `/token/v1.7/*`. With `apiKey` set it must be `https://`, except `http://localhost`, `http://127.0.0.1` and `http://[::1]` on any port; without `apiKey`, plain `http://` is allowed. |
-| `fee` | `number` | decimal of the sell amount (`0.01` = 1%) | none | Integrator fee, `0 < fee ≤ 0.03`, precision 0.0001% (`0.000001`). Requires `referrer`. |
+| `fee` | `number` | decimal fraction of the sell amount (`0.01` = 1%) | none | Integrator fee, `0 < fee ≤ 0.03`, precision 0.0001% (`0.000001`). Requires `referrer`. |
 | `referrer` | `string` | address | — | Receives the integrator fee. |
-| `defaultSlippage` | `number` | decimal (`0.005` = 0.5%) | `0.005` | Slippage tolerance used when a call passes none, `0 < x ≤ 0.5`. |
+| `defaultSlippage` | `number` | decimal fraction (`0.005` = 0.5%) | `0.005` | Slippage tolerance used when a call passes none, `0 < x ≤ 0.5`. |
 | `maxNetworkFeeBps` | `number \| bigint` | basis points of the sell amount | none | Network fee cap (see "Fee caps"). |
 | `maxProtocolFeeBps` | `number \| bigint` | basis points of the sell amount | none | 1inch fee cap (see "Fee caps"). |
 | `timeoutMs` | `number` | milliseconds | `30000` | Time limit of each 1inch request (including reading the reply), a positive integer. A request that exceeds it fails with `OneInchApiError` code `TIMEOUT`; it is also aborted when the runtime has `AbortController`. |
 
 The API key is kept in a private field of the API client: it is not part of the protocol's stored configuration, and `JSON.stringify` or `util.inspect` of the protocol do not show it.
 
-Per call, `slippage` is a decimal like `defaultSlippage`, following WDK's `SwidgeOptions` (`0.01` = 1%). The module converts it to the percent the 1inch API expects, so `0.03` is sent as `slippage=3` (3%). `minAmountOut` (base units of the buy token) replaces slippage entirely when set. Amounts are always base units (`bigint`, a safe integer or a digit string). Native tokens are accepted as `'native'`, `'eth'` (any case), the zero address or `0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE`. An empty string is not a native alias: it throws `InvalidTokenError`.
+Per call, `slippage` is a decimal fraction like `defaultSlippage`, following WDK's `SwidgeOptions` (`0.01` = 1%). The module converts it to the percent the 1inch API expects, so `0.03` is sent as `slippage=3` (3%). `minAmountOut` (base units of the buy token) replaces slippage entirely when set. Amounts are always base units (`bigint`, a safe integer or a digit string). Native tokens are accepted as `'native'`, `'eth'` (any case), the zero address or `0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE`. An empty string is not a native alias: it throws `InvalidTokenError`.
 
 ## Supported chains
 
@@ -99,7 +99,7 @@ The list is built in (`SUPPORTED_CHAINS`); 1inch has no chain-list endpoint.
 | `swidge(options, config?)` | full account | Quote, check `minAmountOut` against the quote, check fee caps and the balance, approve the exact amount if needed (and wait), build the swap, check the whole `/swap` response, then send it. `config` may override `maxNetworkFeeBps` / `maxProtocolFeeBps` for this call. |
 | `getSwidgeStatus(id, options?)` | account with a provider | Read the swap transaction from the chain: `pending`, `completed` or `failed`. `id` is `<chainId>:<txHash>` or a bare hash. See "Swap status" for accounts without `getTransaction()`. |
 | `getSupportedChains()` | nothing | The 17 chains above. No request. |
-| `getSupportedTokens(options?)` | no account | 1inch's whitelisted tokens on the configured chain (or `options.fromChain`), from the Tokens API v1.7 (the same list the Swap API's `/tokens` serves). Tokens outside the list can still be swapped by address. |
+| `getSupportedTokens(options?)` | no account | 1inch's whitelisted tokens on the configured chain (or `options.fromChain`), from the Tokens API v1.7 (the same list the Swap API's `/tokens` serves), leaving out tokens the API flags as `tradingRestricted` from the caller's location. Tokens outside the list can still be swapped by address. |
 | `swap(options)` / `quoteSwap(options)` | as `swidge` / `quoteSwidge` | Inherited from WDK's `SwidgeProtocol`, not redefined here. `swap` passes no per-call config, so only the constructor caps apply; it returns the swidge `id` as `hash`. Its `fee` is the WDK base class's plain sum of all fee amounts, which mixes units (native-token wei plus sell-token base units) — read the itemised `fees` of `quoteSwidge` / `swidge` instead. |
 | `bridge` / `quoteBridge` | — | Not supported: they ask for another chain and throw `CrossChainNotSupportedError` (or `ValueError` when the target chain is the configured one, because source and destination token are then identical). |
 
