@@ -218,8 +218,8 @@ Publishing follows the same setup as 1inch's other SDKs (for example `1inch/cros
 
 - **Release new version** (`.github/workflows/release.yml`, run by hand from the Actions tab): bumps the version (`prerelease` gives the next `-rc.N`; `patch`, `minor`, `major` give a stable version), commits it to `main`, tags `vX.Y.Z`, creates a GitHub release and starts the publish workflow.
 - **Publish package** (`.github/workflows/publish.yml`, started by the release workflow, a pushed `v*.*.*` tag, or by hand): runs lint and tests, then publishes to npm and to GitHub Packages. Versions containing `-rc` go out under the `next` tag; stable versions under `latest`.
-- npm authentication uses the repository secret `NPM_TOKEN` (an npm automation token with publish rights on the `@1inch` scope). GitHub Packages uses the built-in `GITHUB_TOKEN`.
-- To publish the current version without bumping it (for example the first `1.0.0-rc.0`), run **Publish package** by hand on `main`.
+- npm authentication uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC): npm trusts `publish.yml` in this repository, so no npm token or secret is needed. Renaming the repository or the workflow file breaks publishing until the trusted publisher on npmjs.com is updated. GitHub Packages uses the built-in `GITHUB_TOKEN`.
+- `1.0.0-rc.0` is already on npm. The next release must bump the version.
 
 ## License
 

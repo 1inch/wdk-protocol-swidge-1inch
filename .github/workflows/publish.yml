@@ -35,8 +35,6 @@ jobs:
           npm test
 
       - name: Publish 🚀
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if [[ "$VERSION" == *"-rc"* ]]; then
