@@ -4,11 +4,10 @@
 
 Please do not report security vulnerabilities through public issues, pull requests, or discussions.
 
-<!-- TODO: replace this with your private reporting channel, for example a security email address or GitHub private vulnerability reporting (Settings > Security > Private vulnerability reporting). -->
-Report vulnerabilities privately to: TODO
+Report vulnerabilities privately by email to security@1inch.com.
 
 Include the affected versions, the steps to reproduce, and the impact you expect. We will acknowledge your report and keep you updated until it is resolved.
 
 ## Supported versions
 
-Security fixes are released for the latest published version of `@oneinch/wdk-protocol-swidge-oneinch`.
+Security fixes are released for the latest published version of `@1inch/wdk-protocol-swidge-1inch`.

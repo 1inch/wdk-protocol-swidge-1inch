@@ -1,4 +1,4 @@
-// Copyright 2026 Cursor Agent <cursoragent@cursor.com>
+// Copyright 2026 1inch
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.

@@ -1,4 +1,4 @@
-// Copyright 2026 Cursor Agent <cursoragent@cursor.com>
+// Copyright 2026 1inch
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -35,6 +35,17 @@
 /** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedToken} SwidgeSupportedToken */
 /** @typedef {import('@tetherto/wdk-wallet/protocols').SwidgeSupportedTokensOptions} SwidgeSupportedTokensOptions */
 
-/** @typedef {import('./src/oneinch-protocol.js').OneinchProtocolConfig} OneinchProtocolConfig */
+/** @typedef {import('./src/oneinch-protocol.js').OneInchProtocolConfig} OneInchProtocolConfig */
 
-export { default } from './src/oneinch-protocol.js'
+/** @typedef {import('./src/errors.js').OneInchApiErrorOptions} OneInchApiErrorOptions */
+/** @typedef {import('./src/errors.js').TransactionErrorDetails} TransactionErrorDetails */
+
+export { default, default as OneInchProtocol } from './src/oneinch-protocol.js'
+
+export { ApprovalTimeoutError, CrossChainNotSupportedError, ExactOutputNotSupportedError, OneInchApiError, OneInchFeeLimitExceededError, TransactionRevertedError } from './src/errors.js'
+
+export { NATIVE_TOKEN_ADDRESS, SUPPORTED_CHAINS } from './src/constants.js'
+
+export { ISwidgeProtocol, AccountRequiredError, InvalidTokenError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderRequiredError, SwidgeError, SwidgeErrorReason, ValueError, WdkError } from '@tetherto/wdk-wallet/protocols'
+
+export { ProviderErrorReason, TimeoutError } from '@tetherto/wdk-wallet'

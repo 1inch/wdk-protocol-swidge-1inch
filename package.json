@@ -1,9 +1,25 @@
 {
-  "name": "@oneinch/wdk-protocol-swidge-oneinch",
-  "version": "1.0.0-beta.1",
-  "description": "WDK module to perform cross-chain swaps via the oneinch protocol.",
-  "keywords": ["wdk", "protocol", "swidge", "oneinch"],
-  "author": "Cursor Agent <cursoragent@cursor.com>",
+  "name": "@1inch/wdk-protocol-swidge-1inch",
+  "version": "1.0.0-rc.0",
+  "description": "WDK swidge protocol module for same-chain EVM token swaps via the 1inch Classic Swap API v6.1.",
+  "keywords": [
+    "wdk",
+    "protocol",
+    "swidge",
+    "swap",
+    "1inch",
+    "evm",
+    "defi"
+  ],
+  "homepage": "https://github.com/1inch/wdk-protocol-swidge-1inch#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1inch/wdk-protocol-swidge-1inch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/1inch/wdk-protocol-swidge-1inch/issues"
+  },
+  "author": "1inch",
   "license": "Apache-2.0",
   "main": "index.js",
   "type": "module",
@@ -13,13 +29,30 @@
     "lint": "standard",
     "lint:fix": "standard --fix",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
-    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage"
+    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage",
+    "e2e": "node tests/e2e/swap-live.js"
+  },
+  "files": [
+    "index.js",
+    "bare.js",
+    "src",
+    "types",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "jest": {
+    "coveragePathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/"
+    ]
   },
   "dependencies": {
     "@tetherto/wdk-wallet": "^1.0.0-beta.26",
     "bare-wdk-runtime": "^3.0.2"
   },
   "devDependencies": {
+    "@tetherto/wdk": "^1.0.0-beta.24",
+    "@tetherto/wdk-wallet-evm": "^1.0.0-beta.29",
     "cross-env": "^7.0.3",
     "jest": "^29.7.0",
     "standard": "^17.1.2",

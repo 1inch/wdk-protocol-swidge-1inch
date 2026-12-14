@@ -27,3 +27,8 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Check the committed type declarations are up to date
+        run: |
+          npm run build:types
+          git diff --exit-code types/
