@@ -1,6 +1,6 @@
 {
   "name": "@1inch/wdk-protocol-swidge-1inch",
-  "version": "1.0.0-rc.0",
+  "version": "1.0.0",
   "description": "WDK swidge protocol module for same-chain EVM token swaps via the 1inch Classic Swap API v6.1.",
   "keywords": [
     "wdk",
