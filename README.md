@@ -1,5 +1,7 @@
 # @1inch/wdk-protocol-swidge-1inch
 
+[![Built with WDK](https://raw.githubusercontent.com/tetherto/wdk-docs/refs/heads/main/public/assets/branding/wdk-badge-color-dark.svg)](https://docs.wdk.tether.io)
+
 A [Tether WDK](https://docs.wdk.tether.io) `swidge` protocol module that swaps tokens on one EVM chain through the 1inch Classic Swap API v6.1. You register it with WDK Core next to an EVM wallet (`@tetherto/wdk-wallet-evm`). The module asks 1inch for a quote and the swap calldata, approves the exact sell amount when the allowance is short, and sends the swap from the user's own account. It does not hold funds and never signs anything itself: every transaction goes through the WDK account.
 
 Only exact-input swaps on the chain the protocol is configured for are supported. Cross-chain routes, exact-output amounts and bridging are rejected before any request is made.
